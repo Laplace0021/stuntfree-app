@@ -6,6 +6,7 @@
   <div class="span-12 wire-panel">
     <h2>{{ child.data.get("nama_anak", "Tanpa nama") }}</h2>
     <p>Tanggal lahir: {{ format_measurement_date(child.data.get("tanggal_lahir")) }}</p>
+    <a class="button" href="{{ url_for('dashboard.index', child_id=child.id) }}">Lihat hasil di dashboard</a>
   </div>
 
   {% if can_measure %}

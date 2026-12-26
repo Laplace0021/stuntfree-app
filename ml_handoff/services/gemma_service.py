@@ -24,6 +24,7 @@ from typing import Any
 
 from google import genai
 from google.genai import types
+from httpx2 import TransportError
 
 from . import ai_validation as av
 
@@ -61,6 +62,25 @@ Aturan wajib:
 
 Balas HANYA JSON valid:
 {{"ringkasan": "...", "saran": ["...", "...", "..."], "kapan_ke_tenaga_kesehatan": "...", "batasan": "..."}}"""
+
+SUMMARY_SYSTEM = f"""Jelaskan hasil skrining panjang atau tinggi badan menurut usia kepada orang tua.
+Gunakan bahasa Indonesia sehari-hari, ringkas dan empatik, tanpa markdown.
+Pertahankan official_category persis dari mesin aturan. Jelaskan artinya dalam satu atau dua kalimat.
+Selain saat mengutip official_category, hindari kata 'tinggi', 'normal', 'pendek' dan kategori gizi
+lain agar tidak ambigu. Gunakan 'pertumbuhan menurut usia', 'acuan usia', atau 'kaya protein'.
+Jangan menebak penyebab, mendiagnosis, menjanjikan pemulihan, menulis angka, obat atau suplemen.
+Berikan tepat tiga tindakan praktis yang berbeda. Jelaskan kapan perlu ke tenaga kesehatan.
+Jika hasil pendek atau sangat pendek, sarankan pemeriksaan langsung di Puskesmas.
+Untuk usia di bawah enam bulan, fokus pada dukungan menyusui. Jangan berikan saran
+makanan padat, MPASI atau minuman tambahan. Kembalikan menu kosong.
+Mulai usia enam bulan, tulis tiga contoh menu lokal yang berbeda untuk pagi, siang dan malam.
+Sebut bahan, sumber protein, sayuran, dan cara penyajian yang sesuai perkembangan usia.
+Hindari madu, makanan mentah, duri, kacang utuh dan bentuk yang berisiko tersedak.
+Ingatkan tentang alergi yang sudah diketahui. Batasi tiap butir dan tekstur menjadi satu frasa singkat.
+{_UNTRUSTED_NOTE}
+Balas hanya objek JSON dengan struktur berikut:
+{{"ringkasan":"...", "saran":["...","...","..."], "kapan_ke_tenaga_kesehatan":"...",
+"batasan":"...", "menu":[{{"waktu":"Pagi","menu":"...","tekstur":"..."}}], "catatan":"..."}}"""
 
 CHAT_SYSTEM = f"""Anda asisten edukasi gizi anak StuntFree AI+ yang ramah.
 Jawab dalam Bahasa Indonesia, empatik, dan singkat (biasanya 3-4 kalimat).
@@ -148,6 +168,10 @@ class GemmaService:
         return self._api_client
 
     def _generate(self, system: str, payload: dict[str, Any], json_mode: bool = False) -> str:
+        text, _ = self._generate_with_model(system, payload, json_mode)
+        return text
+
+    def _generate_with_model(self, system: str, payload: dict[str, Any], json_mode: bool) -> tuple[str, str]:
         """Single model invocation point. Tests replace this method."""
         contents = json.dumps({"data_pengguna": payload}, ensure_ascii=False)
         config = types.GenerateContentConfig(
@@ -156,12 +180,23 @@ class GemmaService:
             response_mime_type="application/json" if json_mode else "text/plain",
         )
         models = [self.model_name]
-        if self.fallback_model and self.fallback_model != self.model_name:
-            models.append(self.fallback_model)
+        fallback = self.fallback_model
+        interactive = system in (CHAT_SYSTEM, SUMMARY_SYSTEM)
+        if interactive:
+            # Keep both calls inside the chat UI's 45-second deadline.
+            config.http_options = types.HttpOptions(
+                timeout=16_000, retry_options=types.HttpRetryOptions(attempts=1)
+            )
+            if system == CHAT_SYSTEM:
+                fallback = os.environ.get("CHAT_FALLBACK_MODEL", fallback)
+            else:
+                fallback = os.environ.get("SUMMARY_FALLBACK_MODEL", fallback)
+        if fallback and fallback != self.model_name:
+            models.append(fallback)
 
         response = None
         for model_index, model_name in enumerate(models):
-            attempts = 2 if model_index == 0 else 1
+            attempts = 2 if model_index == 0 and not interactive else 1
             for attempt in range(attempts):
                 try:
                     response = self._client().models.generate_content(
@@ -172,7 +207,8 @@ class GemmaService:
                     raise
                 except Exception as exc:  # noqa: BLE001 - provider/network failure
                     status_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-                    if attempt == 0 and status_code in RETRYABLE_STATUS_CODES:
+                    retryable = status_code in RETRYABLE_STATUS_CODES or isinstance(exc, TransportError)
+                    if attempt + 1 < attempts and retryable:
                         logger.warning(
                             "gemma model %s returned transient status %s; retrying once",
                             model_name,
@@ -180,18 +216,16 @@ class GemmaService:
                         )
                         time.sleep(0.5)
                         continue
-                    if model_index == 0 and len(models) > 1 and status_code in RETRYABLE_STATUS_CODES:
+                    if model_index == 0 and len(models) > 1 and retryable:
                         logger.warning("gemma primary model unavailable; trying fallback model %s", models[1])
                         break
-                    raise GemmaUnavailable(
-                        f"{type(exc).__name__}: {av.redact(exc, 120)}"
-                    ) from exc
+                    raise GemmaUnavailable(f"{type(exc).__name__} (status {status_code})") from exc
             if response is not None:
                 break
         text = getattr(response, "text", None)
         if not text or not text.strip():
             raise GemmaUnavailable("Respons Gemma kosong.")
-        return text
+        return text, model_name
 
     def _generate_image(self, system: str, payload: dict[str, Any],
                         image_bytes: bytes, mime_type: str) -> str:
@@ -262,6 +296,22 @@ class GemmaService:
             "official_category": official_category,
             "degraded": False,
         }
+
+    def screening_summary(self, usia_bulan: int, official_category: str) -> dict:
+        context = {"usia_bulan": usia_bulan, "official_category": official_category}
+        try:
+            raw, model = self._generate_with_model(SUMMARY_SYSTEM, context, json_mode=True)
+            data = av.parse_json_object(raw)
+            advice = av.validate_recommendation(data, context)
+            if usia_bulan < 6:
+                meals = {"menu": [], "catatan": "Untuk bayi di bawah enam bulan, fokus pada pemberian ASI. Jika ada kendala menyusui, konsultasikan dengan tenaga kesehatan."}
+            else:
+                meals = av.validate_menu(data, context)
+                if len(meals["menu"]) != 3:
+                    raise av.AiValidationError("Menu perlu berisi tiga contoh.")
+            return {**advice, **meals, "model": model, "degraded": False}
+        except (av.AiValidationError, GemmaUnavailable) as exc:
+            return self._fail("rekomendasi", exc)
 
     # -- B. chat -----------------------------------------------------------
     def chat_konsultasi(self, pesan_user: Any, child_context: dict | None = None,

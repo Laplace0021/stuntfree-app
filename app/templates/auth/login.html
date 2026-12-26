@@ -4,28 +4,35 @@
 <div class="auth-layout">
   <aside class="auth-aside">
     <div class="auth-card">
-      <span class="brand-mark">SF</span>
-      <h1>Masuk</h1>
-      <p>Masuk untuk memantau pertumbuhan dan riwayat anak.</p>
+      {% include "components/brand.html" %}
+      <h1>Selamat Datang Kembali</h1>
+      <p>Masuk untuk melanjutkan pemantauan tumbuh kembang si kecil.</p>
+      {% include "components/flashes.html" %}
       <form method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-grid">
           <div class="form-field full">
-            <label for="email">Email</label>
-            <input id="email" name="email" type="email" required placeholder="nama@email.com">
+            <label for="email">Alamat Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" required placeholder="nama@email.com" value="{{ request.form.get('email', '') }}">
           </div>
           <div class="form-field full">
-            <label for="password">Password</label>
-            <input id="password" name="password" type="password" required placeholder="Password">
+            <label for="password">Kata Sandi</label>
+            <div class="password-field">
+              <input id="password" name="password" type="password" autocomplete="current-password" required>
+              <button type="button" class="password-toggle" data-password-toggle aria-controls="password" hidden>Tampilkan</button>
+            </div>
           </div>
         </div>
         <div class="form-actions">
           <button class="primary" type="submit">Masuk</button>
-          <a class="button" href="{{ url_for('auth.register') }}">Daftar</a>
         </div>
       </form>
+      <p class="auth-switch">Belum punya akun? <a href="{{ url_for('auth.register') }}">Daftar sekarang</a></p>
     </div>
   </aside>
-  <div class="auth-visual" aria-hidden="true"></div>
+  {% set visual_label = "Pendamping Tumbuh Kembang" %}
+  {% set visual_title = "Pantau Pertumbuhan Buah Hati dengan Lebih Tenang" %}
+  {% set visual_caption = "Pemantauan pertumbuhan dan panduan gizi untuk orang tua Indonesia." %}
+  {% include "auth/visual.html" %}
 </div>
 {% endblock %}

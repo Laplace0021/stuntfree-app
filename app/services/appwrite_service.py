@@ -13,6 +13,10 @@ from app.config import Config
 logger = logging.getLogger(__name__)
 
 
+class AppwriteConfigurationError(RuntimeError):
+    """Required server configuration is missing."""
+
+
 class AppwriteService:
     def __init__(self) -> None:
         self.db_id = Config.APPWRITE_DATABASE_ID
@@ -23,12 +27,12 @@ class AppwriteService:
 
     def _require_project(self) -> None:
         if not Config.APPWRITE_PROJECT_ID:
-            raise RuntimeError("APPWRITE_PROJECT_ID belum dikonfigurasi")
+            raise AppwriteConfigurationError("APPWRITE_PROJECT_ID belum dikonfigurasi")
 
     def _require_credentials(self) -> None:
         self._require_project()
         if not Config.APPWRITE_API_KEY:
-            raise RuntimeError("APPWRITE_API_KEY belum dikonfigurasi")
+            raise AppwriteConfigurationError("APPWRITE_API_KEY belum dikonfigurasi")
 
     def _get_client(self):
         self._require_credentials()

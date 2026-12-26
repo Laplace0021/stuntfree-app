@@ -1,99 +1,90 @@
 {% extends "base.html" %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/reminder.css') }}">{% endblock %}
 {% block title %}Dashboard - Stuntfree{% endblock %}
-{% block page_title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard Pertumbuhan{% endblock %}
 {% block content %}
-<section class="wire-grid">
-  <div class="span-12 wire-panel">
-    <h2>Ringkasan</h2>
-    <div class="metric-grid">
-      <div class="metric"><span class="metric-label">Jumlah anak</span><strong class="metric-value">{{ child_count }}</strong></div>
-      <div class="metric"><span class="metric-label">Pengukuran terbaru</span><strong class="metric-value">{{ latest_measurement }}</strong></div>
-      <div class="metric"><span class="metric-label">Anak berstatus pendek</span><strong class="metric-value">{{ risk_count }}</strong></div>
-      <div class="metric"><span class="metric-label">Rekomendasi tersimpan</span><strong class="metric-value">{{ recommendation_count }}</strong></div>
-    </div>
-  </div>
-
-  {% if data_error %}
-  <div class="span-12 flash" role="alert">Sebagian data dashboard gagal dimuat. Periksa koneksi Appwrite, lalu muat ulang halaman.</div>
-  {% endif %}
-
-  <div class="span-12 wire-panel">
-    <form class="dashboard-child-filter" method="get" action="{{ url_for('dashboard.index') }}">
-      <div class="form-field">
-        <label for="dashboard-child">Pilih anak untuk pemantauan dan rekomendasi</label>
-        <select id="dashboard-child" name="child_id" {% if not children %}disabled{% endif %}>
-          {% for child in children %}
-          <option value="{{ child.id }}" {% if child.id == selected_child_id %}selected{% endif %}>
-            {{ child.data.get("nama_anak", "Tanpa nama") }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
-      <button type="submit" {% if not children %}disabled{% endif %}>Terapkan</button>
-    </form>
-  </div>
-
-  <div class="span-8 wire-panel">
-    <h2>Pemantauan pertumbuhan</h2>
-    {% if selected_child %}
-      <p class="dashboard-selection">Data {{ selected_child.data.get("nama_anak", "anak terpilih") }}</p>
-      {% set chart_name = selected_child.data.get("nama_anak", "anak") %}
-      {% include "components/growth_chart.html" %}
-    {% else %}
-      <div class="empty-state">Daftarkan anak untuk melihat pemantauan pertumbuhan.</div>
-    {% endif %}
-  </div>
-
-  <div class="span-4 wire-panel">
-    <h2>Rekomendasi gizi AI</h2>
-    {% if selected_child and selected_recommendations %}
-      {% set recommendation = selected_recommendations[0].data %}
-      <article class="recommendation">
-        <strong>{{ recommendation.get("kategori", "Rekomendasi") }}</strong>
-        <p>{{ recommendation.get("nama_rekomendasi", "-") }}</p>
-        {% if recommendation.get("tanggal") %}<small>{{ recommendation.get("tanggal")[:10] }}</small>{% endif %}
-      </article>
-      <a class="button" href="{{ url_for('children.growth_form', child_id=selected_child.id) }}">Buka pengukuran anak</a>
-    {% elif selected_child %}
-      <div class="empty-state">Belum ada rekomendasi. Simpan pengukuran untuk anak ini agar rekomendasi dibuat.</div>
-    {% else %}
-      <div class="empty-state">Rekomendasi akan tampil setelah anak terdaftar dan memiliki pengukuran.</div>
-    {% endif %}
-  </div>
-
-  <div class="span-7 wire-panel">
-    <h2>Data anak</h2>
+{% set latest = selected_logs[0].data if selected_logs else {} %}
+{% if data_error %}
+  <p class="flash flash-danger" role="alert">Sebagian data dashboard gagal dimuat. Coba muat ulang halaman.</p>
+{% endif %}
+<section class="dashboard-layout" aria-label="Prediksi dan pertumbuhan">
+  <aside class="wire-panel child-controls">
+    <h2>Data Anak</h2>
     {% if children %}
-    <div class="child-list">
-      {% for child in children %}
-      {% set child_logs = growth_logs_by_child.get(child.id, []) %}
-      <article class="child-row">
-        <div>
-          <h3>{{ child.data.get("nama_anak", "Tanpa nama") }}</h3>
-          {% if child_logs %}
-          <p>Status terakhir: {{ child_logs[0].data.get("status_stunting", "-") }}</p>
-          {% else %}
-          <p>Belum ada pengukuran</p>
-          {% endif %}
+      <form class="dashboard-child-filter" method="get" action="{{ url_for('dashboard.index') }}">
+        <div class="form-field">
+          <label for="dashboard-child">Pilih anak</label>
+          <select id="dashboard-child" name="child_id">
+            {% for child in children %}
+              <option value="{{ child.id }}" {% if child.id == selected_child_id %}selected{% endif %}>{{ child.data.get("nama_anak", "Tanpa nama") }}</option>
+            {% endfor %}
+          </select>
         </div>
-        <a class="button" href="{{ url_for('children.growth_form', child_id=child.id) }}">Buka data</a>
-      </article>
-      {% endfor %}
-    </div>
-    {% elif data_error %}
-    <div class="empty-state">Daftar anak tidak dapat dimuat. Coba muat ulang halaman.</div>
+        <button type="submit">Terapkan</button>
+      </form>
+      {% if latest %}
+        <dl class="child-measurements">
+          <div><dt>Usia saat diukur</dt><dd>{{ latest.get("usia_bulan", "–") }} bulan</dd></div>
+          <div><dt>Tinggi badan</dt><dd>{{ latest.get("tinggi_badan", "–") }} cm</dd></div>
+          <div><dt>Berat badan</dt><dd>{{ latest.get("berat_badan", "–") }} kg</dd></div>
+        </dl>
+      {% endif %}
+      <a class="button primary" href="{{ url_for('children.growth_form', child_id=selected_child.id) }}">Buka pengukuran anak</a>
     {% else %}
-    <div class="empty-state">Belum ada data anak. Daftarkan anak terlebih dahulu.</div>
+      <p>Tambahkan profil anak untuk mulai memantau pertumbuhannya.</p>
     {% endif %}
-  </div>
+    <button class="{{ 'primary' if not children else '' }}" type="button" data-dialog-open="child-create-dialog">Tambah anak</button>
+  </aside>
 
-  <div class="span-5 wire-panel">
-    <h2>Aksi cepat</h2>
-    <div class="form-actions">
-      <button class="primary" type="button" data-dialog-open="child-create-dialog">Tambah anak</button>
-      <a class="button" href="{{ url_for('children.index') }}">Lihat pengukuran</a>
-    </div>
+  <div class="dashboard-results">
+    {% if latest %}
+      {% set status = latest.get("status_stunting") or "Belum tersedia" %}
+      <section class="wire-panel result-panel">
+        <div class="result-heading">
+          <div><small>Analisis tumbuh kembang</small><h2>Hasil Prediksi: {{ selected_child.data.get("nama_anak", "Anak") }}</h2></div>
+          <span class="pill{% if 'pendek' in status|lower %} pill-risk{% endif %}">{{ status }}</span>
+        </div>
+        {% if summary_token %}{% include "components/ai_summary.html" %}{% endif %}
+        {% with reminder_name=selected_child.data.get("nama_anak", "anak") %}{% include "components/reminder.html" %}{% endwith %}
+        {% set chart_name = selected_child.data.get("nama_anak", "anak") %}
+        {% include "components/growth_chart.html" %}
+      </section>
+      <div class="result-details">
+        <section class="wire-panel">
+          <h2>Rekomendasi Gizi Harian</h2>
+          {% for item in selected_recommendations %}
+            <article class="recommendation">
+              <strong>{{ item.data.get("kategori", "Rekomendasi") }}</strong>
+              <p>{{ item.data.get("nama_rekomendasi", "–") }}</p>
+            </article>
+          {% else %}
+            <p class="empty-state">Belum ada rekomendasi untuk pengukuran ini.</p>
+          {% endfor %}
+        </section>
+        <section class="wire-panel">
+          <h2>Estimasi Pemulihan</h2>
+          {% set duration = latest.get("prediksi_durasi") %}
+          {% if duration is not none %}
+            <p class="duration">{{ duration }} <small>bulan</small></p>
+          {% else %}
+            <p class="empty-state">Estimasi pemulihan belum tersedia untuk hasil ini.</p>
+          {% endif %}
+        </section>
+      </div>
+    {% else %}
+      <section class="wire-panel prediction-empty">
+        <img src="{{ url_for('static', filename='img/a4e44da571b5d44f.png') }}" alt="Ilustrasi pengukuran tinggi badan anak">
+        <h2>Isi data anak untuk melihat hasil prediksi</h2>
+        <p>Setelah pengukuran disimpan, hasil pertumbuhan dan rekomendasi gizi akan tampil di sini.</p>
+        <ol class="prediction-steps">
+          <li><strong>Data Dasar</strong><span>Lengkapi nama, tanggal lahir, dan jenis kelamin anak.</span></li>
+          <li><strong>Ukur Pertumbuhan</strong><span>Catat tinggi dan berat badan terbaru.</span></li>
+          <li><strong>Lihat Rekomendasi</strong><span>Lihat hasil pengukuran dan saran gizi.</span></li>
+        </ol>
+      </section>
+    {% endif %}
   </div>
 </section>
 {% include "components/add_child_dialog.html" %}
+{% include "components/chat.html" %}
 {% endblock %}

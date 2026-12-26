@@ -5,45 +5,55 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Stuntfree{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/wireframe.css') }}">
+  {% if config.LOCAL_PREVIEW %}<link rel="stylesheet" href="{{ url_for('static', filename='css/preview.css') }}">{% endif %}
+  {% block styles %}{% endblock %}
 </head>
 <body>
-{% if current_user.is_authenticated %}
-<div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="{{ url_for('dashboard.index') }}">
-      <span class="brand-mark">SF</span>
-      <span>Stuntfree</span>
-    </a>
-    <nav class="side-nav" aria-label="Navigasi utama">
-      <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
-      <a href="{{ url_for('children.index') }}">Data anak</a>
-      <form method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit">Keluar</button>
-      </form>
-    </nav>
-  </aside>
-  <main class="app-main">
-    <header class="topbar">
-      <h1>{% block page_title %}Stuntfree{% endblock %}</h1>
-      <span class="user-chip">{{ current_user.name }}</span>
-    </header>
-    {% block flashes %}
-    {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-    <div class="flash-list">
-      {% for category, message in messages %}<p class="flash">{{ message }}</p>{% endfor %}
+{% set is_auth_page = request.endpoint in ('auth.login', 'auth.register') %}
+{% set is_landing_page = request.endpoint == 'dashboard.landing' or (request.endpoint == 'dashboard.home' and not current_user.is_authenticated) %}
+{% set is_workspace = current_user.is_authenticated and not is_auth_page and not is_landing_page %}
+{% if not is_auth_page %}
+  <header class="site-header">
+    <div class="container header-inner">
+      {% include "components/brand.html" %}
+      <nav class="site-nav" aria-label="Navigasi utama">
+        <a href="{{ url_for('dashboard.landing') if current_user.is_authenticated else url_for('dashboard.home') }}" {% if is_landing_page %}aria-current="page"{% endif %}>Home</a>
+        <a href="{{ url_for('dashboard.index') }}" {% if is_workspace and request.blueprint == 'dashboard' %}aria-current="page"{% endif %}>Prediksi</a>
+        {% if current_user.is_authenticated %}
+          <a href="{{ url_for('children.index') }}" {% if request.blueprint == 'children' %}aria-current="page"{% endif %}>Data anak</a>
+        {% else %}
+          <a href="{{ url_for('dashboard.home') }}#tentang">Tentang</a>
+        {% endif %}
+      </nav>
+      <div class="header-actions">
+        {% if current_user.is_authenticated %}
+          {% if config.LOCAL_PREVIEW and request.endpoint == 'dashboard.index' %}
+            <button type="button" class="round-icon" data-chat-open aria-label="Buka pesan"><img src="/static/img/7f581664fcd7feb3.svg" alt=""></button>
+            <img class="portrait" src="/static/img/4ffa3740ca3d90b3.png" alt="">
+          {% endif %}
+          <span class="profile-name">{{ current_user.name }}{% if config.LOCAL_PREVIEW %}<small>Orang Tua · Demo</small>{% endif %}</span>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit">Keluar</button>
+          </form>
+        {% else %}
+          <a class="button" href="{{ url_for('auth.login') }}">Masuk</a>
+          <a class="button primary" href="{{ url_for('auth.register') }}">Daftar</a>
+        {% endif %}
+      </div>
     </div>
+  </header>
+{% endif %}
+<main{% if is_workspace %} class="container app-main"{% endif %}>
+  {% if is_workspace %}
+    {% if not config.LOCAL_PREVIEW or request.endpoint != 'dashboard.index' %}
+      <h1 class="workspace-title">{% block page_title %}Stuntfree{% endblock %}</h1>
     {% endif %}
-    {% endwith %}
-    {% endblock %}
-{% else %}
-{% endif %}
-    {% block content %}{% endblock %}
-{% if current_user.is_authenticated %}
-  </main>
-</div>
-{% endif %}
+    {% include "components/flashes.html" %}
+  {% endif %}
+  {% if config.LOCAL_PREVIEW and is_auth_page %}<div class="preview-note">Simulasi akun · Gunakan data fiktif. Akun tidak disimpan.</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
 <script src="{{ url_for('static', filename='js/dialogs.js') }}" defer></script>
 </body>
 </html>
