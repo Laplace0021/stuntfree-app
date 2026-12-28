@@ -31,7 +31,9 @@ from . import ai_validation as av
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemma-4-26b-a4b-it"
-DEFAULT_FALLBACK_MODEL = "gemma-4-31b-it"
+# Gemini is the production safety net when the primary Gemma endpoint is
+# unavailable. It uses the same configured Google AI credential.
+DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite"
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
 

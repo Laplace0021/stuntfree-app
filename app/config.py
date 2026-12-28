@@ -30,3 +30,6 @@ class Config:
     APPWRITE_DATABASE_ID = os.getenv("APPWRITE_DATABASE_ID", "stuntfree_db")
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
     GEMMA_MODEL = os.getenv("GEMMA_MODEL") or os.getenv("GEMINI_MODEL") or "gemma-4-26b-a4b-it"
+    SUMMARY_FALLBACK_MODEL = os.getenv(
+        "SUMMARY_FALLBACK_MODEL", "gemini-2.5-flash-lite"
+    )
