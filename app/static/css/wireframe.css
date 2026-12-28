@@ -384,13 +384,19 @@ button.primary:hover, .button.primary:hover { background: var(--deep-green); }
 .hero { background: url("../img/1a567e0bd8f7ba78.svg") center / cover, linear-gradient(155deg, #eef7eb, #fff 55%, #dcedd6); }
 .hero .button { padding:12px 22px; }
 .hero-features { display:flex; flex-wrap:wrap; gap:14px 24px; font-size:.82rem; margin-top:32px; }
-.faq-layout summary { list-style:none; padding-right:28px; background:url("../img/811139997cd1719f.svg") right center no-repeat; }
-.faq-layout details[open] summary { background-image:url("../img/19924f5e2360cdbc.svg"); }
+.faq-layout summary { list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.faq-layout summary::-webkit-details-marker { display:none; }
+.faq-layout summary::after { content:'+'; flex:none; color:var(--green); font-size:1.4rem; line-height:1; transition:transform .25s ease; }
+.faq-layout details[open] summary::after { transform:rotate(45deg); }
 .feature-card p, .testimonial p { margin-bottom: 0; }
 .faq-layout { grid-template-columns: 1.6fr 1fr; }
 .faq-layout details { border: 1px solid var(--line); background: white; border-radius: 12px; padding: 16px; margin-top: 12px; }
-.faq-layout summary { cursor: pointer; font-weight: 700; color: var(--ink); }
-.faq-layout details p { margin-bottom: 0; }
+.faq-layout summary { font-weight: 700; color: var(--ink); }
+.faq-layout details p { max-height:0; opacity:0; overflow:hidden; margin:0; line-height:1.6; transition:max-height .35s ease, opacity .25s ease, padding .35s ease; }
+.faq-layout details[open] p { max-height:140px; opacity:1; padding-top:12px; }
+@media (prefers-reduced-motion: reduce) {
+  .faq-layout summary::after, .faq-layout details p { transition:none; }
+}
 .faq-image { display: block; max-width: min(100%, 380px); border: 8px solid white; border-radius: 18px; box-shadow: var(--shadow); justify-self: center; }
 .testimonial { display: flex; align-items: flex-start; gap: 16px; }
 .testimonial img { width: 68px; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
