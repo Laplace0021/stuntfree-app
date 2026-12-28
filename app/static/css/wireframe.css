@@ -324,7 +324,7 @@ a { color: var(--ink); }
 .header-inner { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { margin: 0; flex: none; line-height: 1.1; }
 .brand small { display: block; font-size: .73rem; font-weight: 600; }
-.brand-mark { border: 0; width: 44px; height: 44px; border-radius: 10px; background: transparent; }
+.brand-mark { border: 0; width: 44px; height: 44px; border-radius: 11px; overflow: hidden; background: transparent; }
 .brand-mark img { display: block; }
 .site-nav, .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .site-nav { gap: clamp(12px, 2vw, 32px); }
