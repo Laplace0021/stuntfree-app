@@ -324,8 +324,16 @@ a { color: var(--ink); }
 .header-inner { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { margin: 0; flex: none; line-height: 1.1; }
 .brand small { display: block; font-size: .73rem; font-weight: 600; }
-.brand-mark { border: 0; width: 44px; height: 44px; border-radius: 11px; overflow: hidden; background: transparent; }
-.brand-mark img { display: block; }
+.brand-mark { border: 0; width: 44px; height: 44px; border-radius: 11px; overflow: hidden; background: transparent; transform: translateZ(0); }
+.brand-mark img { display: block; transition: transform .25s ease, filter .25s ease; animation: brand-mark-in .6s cubic-bezier(.2,.8,.2,1) both; }
+.brand:hover .brand-mark img, .brand:focus-visible .brand-mark img { transform: scale(1.08) rotate(-3deg); filter: brightness(1.06); }
+@keyframes brand-mark-in {
+  from { opacity: 0; transform: scale(.7) rotate(-8deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark img { animation: none; transition: none; }
+}
 .site-nav, .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .site-nav { gap: clamp(12px, 2vw, 32px); }
 .site-nav a { text-decoration: none; font-weight: 700; padding-block: 7px; }
