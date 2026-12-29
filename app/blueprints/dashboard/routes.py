@@ -11,6 +11,7 @@ from app.services.appwrite_service import AppwriteConfigurationError
 from app.services.gemma_service import (
     gemma_service,
     is_degraded_recommendation,
+    recommendation_points,
     recommendation_log_ids,
 )
 from ml_handoff.services.ai_validation import AiValidationError
@@ -159,6 +160,7 @@ def index():
         latest_log=latest_log,
         latest_recommendation_missing=bool(latest_log and not latest_has_recommendation),
         is_degraded_recommendation=is_degraded_recommendation,
+        recommendation_points=recommendation_points,
         growth_chart=build_growth_chart(selected_logs),
         child_count=len(children),
         latest_measurement=format_measurement_date(latest_data.get("tanggal_ukur")),

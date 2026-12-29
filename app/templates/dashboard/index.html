@@ -65,10 +65,8 @@
                 <article class="recommendation"><strong>{{ item.data.get("kategori", "Rekomendasi") }}</strong><p>Rekomendasi AI belum tersedia untuk pengukuran ini.</p></article>
               {% endif %}
             {% else %}
-              <article class="recommendation">
-                <strong>{{ item.data.get("kategori", "Rekomendasi") }}</strong>
-                <p>{{ recommendation_text }}</p>
-              </article>
+              {% set recommendation_category = item.data.get("kategori", "Rekomendasi") %}
+              {% include "components/recommendation_card.html" %}
             {% endif %}
           {% else %}
             <p class="empty-state">Belum ada rekomendasi untuk pengukuran ini.</p>

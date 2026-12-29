@@ -1,3 +1,5 @@
+import re
+
 from ml_handoff.services.gemma_service import gemma_service
 
 
@@ -53,6 +55,15 @@ def is_degraded_recommendation(text) -> bool:
     return isinstance(text, str) and text.strip().startswith(
         "Saran AI tidak tersedia saat ini."
     )
+
+
+def recommendation_points(text) -> list[str]:
+    """Split current and legacy numbered recommendation strings for display."""
+    if not isinstance(text, str):
+        return []
+    parts = re.split(r"(?:^|\s+)\d+\.\s*", text.strip())
+    points = [part.strip() for part in parts if part.strip()]
+    return points or ([text.strip()] if text.strip() else [])
 
 
 def recommendation_log_ids(recommendations, logs) -> dict[str, str]:

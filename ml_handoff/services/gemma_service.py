@@ -24,7 +24,14 @@ from typing import Any
 
 from google import genai
 from google.genai import types
-from httpx import TransportError
+try:
+    from httpx import TransportError
+except ImportError:
+    try:
+        from httpx2 import TransportError
+    except ImportError:
+        class TransportError(Exception):
+            pass
 
 from . import ai_validation as av
 
@@ -335,7 +342,7 @@ class GemmaService:
                 last_validation_error or GemmaUnavailable("Validasi rekomendasi gagal."),
             )
 
-        teks = " ".join(f"{i}. {s}" for i, s in enumerate(data["saran"], 1))
+        teks = "\n".join(f"{i}. {s}" for i, s in enumerate(data["saran"], 1))
         return {
             **data,
             "teks": teks,

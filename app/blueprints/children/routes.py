@@ -10,6 +10,7 @@ from app.models.recommendation_model import RecommendationModel
 from app.services.gemma_service import (
     generate_adaptive_recommendation_result,
     is_degraded_recommendation,
+    recommendation_points,
     recommendation_log_ids,
 )
 from app.services.age_service import age_in_months
@@ -92,6 +93,11 @@ def growth_form(child_id):
     pending_log = next(
         (log for log in logs.rows if log.id == pending_log_id), None
     )
+    recommendation_targets = recommendation_log_ids(
+        recommendations.rows, logs.rows
+    )
+    if pending_log and pending_log.id in recommendation_targets.values():
+        pending_log = None
     return render_template(
         "children/growth.html",
         child=child,
@@ -99,10 +105,9 @@ def growth_form(child_id):
         growth_chart=build_growth_chart(logs.rows),
         recommendations=recommendations.rows,
         pending_log=pending_log,
-        recommendation_log_ids=recommendation_log_ids(
-            recommendations.rows, logs.rows
-        ),
+        recommendation_log_ids=recommendation_targets,
         is_degraded_recommendation=is_degraded_recommendation,
+        recommendation_points=recommendation_points,
         usia_bulan=usia_bulan,
         can_measure=0 <= usia_bulan <= 59,
         format_measurement_date=format_measurement_date,

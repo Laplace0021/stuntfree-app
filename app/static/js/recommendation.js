@@ -1,11 +1,52 @@
+function splitRecommendation(text) {
+  return String(text || "")
+    .split(/\s+(?=\d+\.\s)|\n+/)
+    .map(point => point.replace(/^\d+\.\s*/, "").trim())
+    .filter(Boolean);
+}
+
+function showRecommendationDetails(card, text, saved) {
+  const status = card.querySelector("[data-recommendation-status]");
+  const detailsRoot = card.querySelector("[data-recommendation-details]");
+  const points = splitRecommendation(text);
+  const preview = document.createElement("p");
+  preview.className = "recommendation-preview";
+  preview.textContent = points.length ? `1. ${points[0]}` : "Rekomendasi berhasil dibuat.";
+  status.replaceWith(preview);
+  detailsRoot.replaceChildren();
+
+  if (points.length > 1) {
+    const details = document.createElement("details");
+    details.className = "recommendation-details";
+    const summary = document.createElement("summary");
+    summary.textContent = "Lihat lebih lengkap";
+    const list = document.createElement("ol");
+    list.start = 2;
+    for (const point of points.slice(1)) {
+      const item = document.createElement("li");
+      item.textContent = point;
+      list.append(item);
+    }
+    details.append(summary, list);
+    detailsRoot.append(details);
+  }
+
+  if (!saved) {
+    const note = document.createElement("p");
+    note.className = "recommendation-save-note";
+    note.textContent = "Saran dibuat, tetapi belum tersimpan. Muat ulang halaman untuk mencoba lagi.";
+    detailsRoot.append(note);
+  }
+}
+
 async function generateRecommendation(card) {
   if (card.dataset.loading === "true") return;
   const status = card.querySelector("[data-recommendation-status]");
-  const retryButton = card.querySelector("[data-recommendation-retry]");
+  const detailsRoot = card.querySelector("[data-recommendation-details]");
   card.dataset.loading = "true";
   card.setAttribute("aria-busy", "true");
-  retryButton.hidden = true;
   status.textContent = "Gemma sedang membaca hasil pengukuran dan menyiapkan saran…";
+  detailsRoot.replaceChildren();
 
   try {
     let data = null;
@@ -24,7 +65,7 @@ async function generateRecommendation(card) {
         const result = await response.json();
         if (!response.ok) {
           if (attempt === 0 && result.retryable) {
-            status.textContent = "Gemma sedang sibuk. Menunggu sebentar lalu mencoba lagi…";
+            status.textContent = "Gemma sedang sibuk. Menunggu sebentar lalu mencoba sekali lagi…";
             await new Promise(resolve => setTimeout(resolve, 2500));
             continue;
           }
@@ -34,28 +75,18 @@ async function generateRecommendation(card) {
         break;
       } catch (error) {
         if (attempt === 0 && error.name === "TypeError") {
-          status.textContent = "Koneksi AI terputus sebentar. Mencoba lagi…";
+          status.textContent = "Koneksi AI terputus sebentar. Mencoba sekali lagi…";
           await new Promise(resolve => setTimeout(resolve, 2000));
           continue;
         }
         throw error;
       }
     }
-    if (!data) throw new Error("Gemma belum memberi respons. Data pengukuran tetap tersimpan.");
-
-    status.textContent = data.teks || "Rekomendasi berhasil dibuat.";
+    if (!data) throw new Error("Gemma belum memberi respons.");
+    showRecommendationDetails(card, data.teks, data.saved !== false);
     card.classList.remove("recommendation-pending");
-    if (data.saved === false && data.message) {
-      status.textContent += " " + data.message;
-      retryButton.textContent = "Buat ulang rekomendasi";
-      retryButton.hidden = false;
-    } else {
-      retryButton.hidden = true;
-    }
   } catch (error) {
     status.textContent = `${error.message} Data pengukuran tetap tersimpan.`;
-    retryButton.textContent = "Coba lagi";
-    retryButton.hidden = false;
   } finally {
     card.dataset.loading = "false";
     card.setAttribute("aria-busy", "false");
@@ -63,7 +94,5 @@ async function generateRecommendation(card) {
 }
 
 document.querySelectorAll("[data-recommendation-generation]").forEach((card) => {
-  card.querySelector("[data-recommendation-retry]")
-    .addEventListener("click", () => generateRecommendation(card));
   if (card.dataset.auto === "true") generateRecommendation(card);
 });
