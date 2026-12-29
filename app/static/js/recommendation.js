@@ -1,44 +1,3 @@
-function splitRecommendation(text) {
-  return String(text || "")
-    .split(/\s+(?=\d+\.\s)|\n+/)
-    .map(point => point.replace(/^\d+\.\s*/, "").trim())
-    .filter(Boolean);
-}
-
-function showRecommendationDetails(card, text, saved) {
-  const status = card.querySelector("[data-recommendation-status]");
-  const detailsRoot = card.querySelector("[data-recommendation-details]");
-  const points = splitRecommendation(text);
-  const preview = document.createElement("p");
-  preview.className = "recommendation-preview";
-  preview.textContent = points.length ? `1. ${points[0]}` : "Rekomendasi berhasil dibuat.";
-  status.replaceWith(preview);
-  detailsRoot.replaceChildren();
-
-  if (points.length > 1) {
-    const details = document.createElement("details");
-    details.className = "recommendation-details";
-    const summary = document.createElement("summary");
-    summary.textContent = "Lihat lebih lengkap";
-    const list = document.createElement("ol");
-    list.start = 2;
-    for (const point of points.slice(1)) {
-      const item = document.createElement("li");
-      item.textContent = point;
-      list.append(item);
-    }
-    details.append(summary, list);
-    detailsRoot.append(details);
-  }
-
-  if (!saved) {
-    const note = document.createElement("p");
-    note.className = "recommendation-save-note";
-    note.textContent = "Saran dibuat, tetapi belum tersimpan. Muat ulang halaman untuk mencoba lagi.";
-    detailsRoot.append(note);
-  }
-}
-
 async function generateRecommendation(card) {
   if (card.dataset.loading === "true") return;
   const status = card.querySelector("[data-recommendation-status]");
@@ -68,7 +27,13 @@ async function generateRecommendation(card) {
       canRetry = Boolean(data.retryable) || response.status >= 500;
       throw new Error(data.error || "Rekomendasi belum tersedia.");
     }
-    showRecommendationDetails(card, data.teks, data.saved !== false);
+    status.textContent = data.teks || "Rekomendasi berhasil dibuat.";
+    if (data.saved === false) {
+      const note = document.createElement("p");
+      note.className = "recommendation-save-note";
+      note.textContent = "Saran dibuat, tetapi belum tersimpan. Muat ulang halaman untuk mencoba lagi.";
+      detailsRoot.append(note);
+    }
     card.classList.remove("recommendation-pending");
   } catch (error) {
     status.textContent = error.name === "AbortError"

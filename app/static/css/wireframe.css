@@ -208,32 +208,6 @@ button.primary, .button.primary {
 
 .recommendation strong { display: block; margin-bottom: 6px; }
 .recommendation p { margin: 0; }
-.recommendation-heading {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 8px;
-}
-.recommendation-heading strong { margin: 0; }
-.recommendation-icon {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-}
-.recommendation-preview,
-.recommendation-details li { line-height: 1.55; }
-.recommendation-details { margin-top: 10px; }
-.recommendation-details summary {
-  color: #1f5a14;
-  cursor: pointer;
-  font-weight: 700;
-  width: fit-content;
-}
-.recommendation-details ol {
-  margin: 8px 0 0;
-  padding-left: 24px;
-}
-.recommendation-details li + li { margin-top: 7px; }
 .recommendation-save-note { margin-top: 10px !important; color: var(--muted); font-size: 13px; }
 .recommendation-pending[aria-busy="true"]::before {
   content: "";
