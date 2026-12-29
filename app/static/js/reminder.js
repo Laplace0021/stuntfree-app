@@ -66,7 +66,7 @@
       day: day.value, date: date.value, time: time.value};
     status.textContent = "Simulasi · " + kind.selectedOptions[0].textContent + " · •••• " +
       phone.value.replace(/\D/g, "").slice(-4) + " · " + when.textContent + ". Pesan tidak dikirim.";
-    opener.textContent = "Ubah simulasi";
+    opener.textContent = "Ubah jadwal";
     remove.hidden = false;
     dialog.close();
   });
@@ -74,7 +74,7 @@
     saved = null;
     form.reset();
     status.textContent = "Simulasi dihapus. Tidak ada pesan yang dikirim.";
-    opener.textContent = "Coba simulasi";
+    opener.textContent = "Atur pengingat";
     remove.hidden = true;
     opener.focus();
   });

@@ -81,41 +81,7 @@ def _metric_series(rows, field, y_top, y_bottom):
     }
 
 
-def growth_reference(logs, sex):
-    """Show both scenarios when the measurement position was not recorded."""
-    from ml_handoff.services.growth_service import refs, sex_name
-    from ml_handoff.services.rule_engine_service import classify_all
-
-    if not logs or sex is None:
-        return None
-    row = _measurement_data(logs[0])
-    age = row.get("usia_bulan")
-    if type(age) is not int or not 0 <= age <= 60:
-        return None
-    position = row.get("posisi_pengukuran")
-    options = []
-    try:
-        for mode in ([position] if position else ["telentang", "berdiri"]):
-            result = classify_all(age, sex, row.get("tinggi_badan"), mode)
-            indicator = result["indikator"]["pb_tb_u"]
-            score = indicator["z_score_estimate"]
-            options.append(dict(mode=mode, score=score, adjusted=result["tinggi_terkoreksi_cm"],
-                                outside=indicator["extrapolated"],
-                                percent=round((max(-3, min(3, score)) + 3) * 100 / 6, 2)))
-        key = "pb_u" if age <= 24 else "tb_u"
-        cutoffs = refs().standards[key][sex_name(sex)][str(age)]
-        cutoff, median = cutoffs[1], cutoffs[3]
-        for option in options:
-            # Compare unrounded measurements, just like the classification engine.
-            delta = option["adjusted"] - cutoff
-            option["direction"] = "di bawah" if delta < 0 else "di atas" if delta > 0 else "tepat"
-            option["gap"] = round(abs(option["score"] + 2), 2)
-    except (ValueError, KeyError, TypeError):
-        return None
-    return dict(age=age, median=median, cutoff=cutoff, options=options, height=row["tinggi_badan"])
-
-
-def build_growth_chart(logs, sex=None):
+def build_growth_chart(logs):
     rows = []
     for log in logs:
         data = _measurement_data(log)
@@ -134,5 +100,4 @@ def build_growth_chart(logs, sex=None):
         "height": _metric_series(rows, "height", 28, 94),
         "weight": _metric_series(rows, "weight", 132, 198),
         "labels": [row["date"] for row in rows],
-        "reference": growth_reference(logs, sex),
     }
