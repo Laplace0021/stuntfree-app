@@ -17,7 +17,7 @@ Aplikasi Flask untuk memantau pertumbuhan anak, mencatat pengukuran, memperkirak
 ## Struktur Root
 
 ```text
-flask-app/
+.
 ├── app/
 │   ├── blueprints/
 │   ├── models/
@@ -37,7 +37,6 @@ flask-app/
 ## Menjalankan Lokal
 
 ```bash
-cd flask-app
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -81,12 +80,35 @@ python -m pytest -q tests ml_handoff/tests -o pythonpath=ml_handoff
 
 ## Deploy Vercel
 
-Root repository harus menunjuk ke folder `flask-app`.
+Root Directory Vercel harus menggunakan root repository (kosong/default), karena
+`vercel.json`, `main.py`, dan `requirements.txt` berada di root repo. Runtime
+Python disetel ke 3.12 melalui `.python-version`.
 
 1. Hubungkan repository GitHub ke Vercel.
-2. Set Root Directory menjadi `flask-app`.
-3. Masukkan seluruh environment variable di Project Settings.
-4. Deploy; entrypoint Vercel membaca `main:app` dari `main.py`.
+2. Pastikan Root Directory kosong atau menunjuk ke root repository.
+3. Masukkan environment variable yang dibutuhkan di Project Settings. `GEMINI_API_KEY`
+   mengaktifkan fitur AI; konfigurasi Appwrite diperlukan untuk login dan data.
+4. Deploy; `vercel.json` memakai `main.py` sebagai entrypoint function.
+5. Setelah deployment berstatus **Ready**, cek `/` dan `/health` pada domain produksi.
+   **Ready** menandakan build selesai, bukan bahwa Flask berhasil start saat request.
+
+Sebelum deploy, verifikasi dependency pada environment bersih. `requirements.txt`
+harus memuat semua library yang diimpor saat startup, termasuk `numpy` dan `pandas`
+yang dipakai oleh rule engine. `requirements-ml.txt` tidak dipasang otomatis oleh
+Vercel.
+
+```bash
+python3 -m venv /tmp/stuntfree-vercel-check
+/tmp/stuntfree-vercel-check/bin/pip install -r requirements.txt
+/tmp/stuntfree-vercel-check/bin/python scripts/verify_vercel_runtime.py
+```
+
+Pemeriksaan ini memuat dependency aplikasi dan tabel referensi klasifikasi, lalu
+memastikan `/` dan `/health` mengembalikan HTTP 200. Kalau gagal karena import,
+tambahkan dependency yang hilang ke `requirements.txt` dalam commit yang sama
+dengan kode yang membutuhkannya. Kalau gagal karena file referensi, pastikan file
+tersebut ikut masuk deployment dan tidak dikecualikan oleh `.vercelignore` atau
+`excludeFiles`.
 
 ## Dokumentasi
 
