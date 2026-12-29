@@ -1,7 +1,11 @@
 <div class="wa-actions">
-  <div><strong>Pengingat WhatsApp</strong><small id="wa-status" role="status">Opsional · Simulasi tanpa pengiriman pesan</small></div>
-  <button type="button" data-dialog-open="reminder" aria-haspopup="dialog">Atur pengingat</button>
-  <button type="button" id="wa-remove" hidden>Hapus</button>
+  <div>
+    <strong>Pengingat WhatsApp</strong>
+    <span class="pill pill-risk">Belum tersedia</span>
+    <small id="wa-status" role="status">Kamu bisa mencoba simulasi jadwal tanpa mengirim pesan.</small>
+  </div>
+  <button type="button" data-dialog-open="reminder" aria-haspopup="dialog">Coba simulasi</button>
+  <button type="button" id="wa-remove" hidden>Hapus simulasi</button>
 </div>
 <dialog id="reminder" class="app-dialog" aria-labelledby="reminder-title" aria-describedby="wa-info">
   <form method="dialog" class="dialog-panel" autocomplete="off">
@@ -10,8 +14,8 @@
         <span class="pill">Simulasi</span>
         <button type="button" data-dialog-close aria-label="Tutup pengingat" autofocus>Tutup</button>
       </div>
-      <h2 id="reminder-title">Pengingat WhatsApp</h2>
-      <p id="wa-info">Gunakan nomor contoh. Pesan tidak dikirim dan pengaturan hilang saat halaman dimuat ulang.</p>
+      <h2 id="reminder-title">Simulasi pengingat WhatsApp</h2>
+      <p id="wa-info">Pengiriman pengingat lewat WhatsApp belum tersedia. Gunakan nomor contoh. Jadwal simulasi hilang saat halaman dimuat ulang.</p>
     </header>
     <div>
       <label for="wa-phone">Nomor WhatsApp</label>
