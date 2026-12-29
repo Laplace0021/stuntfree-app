@@ -1,11 +1,12 @@
 {% set sample_chat = config.LOCAL_PREVIEW and not config.GEMINI_API_KEY %}
-<aside class="assistant" aria-label="StunFree Bot Assistant">
-  <button class="chat-toggle" aria-expanded="false" aria-controls="chat-panel">
+{% set full_assistant_page = assistant_page|default(false) %}
+<aside class="assistant{% if full_assistant_page %} assistant-page-panel{% endif %}" aria-label="StunFree Bot Assistant">
+  <button class="chat-toggle" aria-expanded="{{ 'true' if full_assistant_page else 'false' }}" aria-controls="chat-panel">
     <img src="/static/img/ed7e6103caa69051.png" alt="">
     <span>StunFree Bot Assistant<small>{{ 'Simulasi · Balasan contoh' if sample_chat else ('Asisten gizi AI' if config.GEMINI_API_KEY else 'AI belum aktif') }}</small></span>
     <img class="arrow" src="/static/img/bb821143368433be.svg" alt="">
   </button>
-  <div id="chat-panel" hidden>
+  <div id="chat-panel"{% if not full_assistant_page %} hidden{% endif %}>
     <div role="log" aria-label="Percakapan" aria-live="polite">
       {% if screening %}
         <p>Hasil skrining {{ values.name }} ({{ values.age }} bulan) sudah tersedia. Kategori pertumbuhan <strong>{{ result.category }}</strong>.</p>

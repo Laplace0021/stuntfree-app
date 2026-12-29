@@ -5,7 +5,7 @@ body:has(.first-step) { background: #f1f9ee url("../img/83f256f4593b8b79.svg") c
 .profile-name small,.simulation small,.assistant small { display:block; font-weight:400; font-size:.85rem; }
 .round-icon,.portrait { width:40px; height:40px; min-height:40px; padding:0; border-radius:50%; background:#f1f9ee; }
 .portrait { object-fit:cover; border:2px solid var(--green); }
-.header-actions .profile-name { color:var(--ink); }
+.header-actions .profile-name { color:white; }
 .header-actions form button { font-size:13px; min-height:36px; }
 .app-main:has(.simulation) { padding:40px 0 130px; }
 .simulation { display:grid; grid-template-columns:minmax(325px,384px) minmax(0,1fr); gap:32px; align-items:start; }

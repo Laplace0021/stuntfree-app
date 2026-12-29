@@ -35,3 +35,25 @@
   .assistant { right:16px; bottom:12px; }
   .chat-toggle { padding:9px 14px; }
 }
+
+/* The dedicated assistant route uses the same working chat in page layout. */
+.assistant-page-panel {
+  position: static;
+  inset: auto;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+.assistant-page-panel:has([aria-expanded=true]) { width: 100%; }
+.assistant-page-panel .chat-toggle { width: 100%; background: var(--deep-green); color: white; }
+.assistant-page-panel #chat-panel:not([hidden]) { border-top: 1px solid var(--line-light); }
+.assistant-page-panel [role=log] { height: min(52vh, 520px); min-height: 260px; }
+.assistant-page-panel .quick-questions button { min-height: 40px; color: var(--deep-green); background: #e4f4e8; }
+.assistant-page-panel form { align-items: center; }
+.assistant-page-panel input { flex: 1; }
+@media(max-width:800px) {
+  .assistant-page-panel { right: auto; bottom: auto; }
+  .assistant-page-panel [role=log] { height: 48vh; }
+}

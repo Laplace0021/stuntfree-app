@@ -18,8 +18,9 @@
       {% include "components/brand.html" %}
       <nav class="site-nav" aria-label="Navigasi utama">
         <a href="{{ url_for('dashboard.landing') if current_user.is_authenticated else url_for('dashboard.home') }}" {% if is_landing_page %}aria-current="page"{% endif %}>Home</a>
-        <a href="{{ url_for('dashboard.index') }}" {% if is_workspace and request.blueprint == 'dashboard' %}aria-current="page"{% endif %}>Prediksi</a>
+        <a href="{{ url_for('dashboard.index') }}" {% if request.endpoint == 'dashboard.index' %}aria-current="page"{% endif %}>Prediksi</a>
         {% if current_user.is_authenticated %}
+          <a href="{{ url_for('dashboard.assistant_page') }}" {% if request.endpoint == 'dashboard.assistant_page' %}aria-current="page"{% endif %}>Bot Assistant</a>
           <a href="{{ url_for('children.index') }}" {% if request.blueprint == 'children' %}aria-current="page"{% endif %}>Data anak</a>
         {% else %}
           <a href="{{ url_for('dashboard.home') }}#tentang">Tentang</a>
