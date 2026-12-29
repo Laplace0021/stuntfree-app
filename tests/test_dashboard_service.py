@@ -47,6 +47,26 @@ class DashboardServiceTests(unittest.TestCase):
         self.assertEqual(len(chart["height"]["points"]), 2)
         self.assertEqual(len(chart["weight"]["points"]), 2)
 
+    def test_reference_centers_median_and_does_not_assume_position(self):
+        row = dict(usia_bulan=20, tinggi_badan=84.2, tanggal_ukur="2026-12-01")
+        ref = build_growth_chart([row], 0)["reference"]
+        self.assertEqual(ref["median"], 84.2)
+        self.assertEqual([o["mode"] for o in ref["options"]], ["telentang", "berdiri"])
+        self.assertEqual(ref["options"][0]["percent"], 50)
+        self.assertEqual(ref["options"][0]["score"], 0)
+        row["posisi_pengukuran"] = "berdiri"
+        self.assertEqual(build_growth_chart([row], 0)["reference"]["options"], ref["options"][1:])
+        self.assertIsNone(build_growth_chart([row])["reference"])
+
+    def test_distance_from_height_cutoff(self):
+        row = dict(usia_bulan=20, posisi_pengukuran="telentang", tanggal_ukur="2026-12-01")
+        for height, gap, direction in [(77.2, 0.5, "di bawah"), (78.6, 0, "tepat"),
+                                       (80, 0.5, "di atas"), (78.59, 0, "di bawah")]:
+            ref = build_growth_chart([dict(row, tinggi_badan=height)], 0)["reference"]
+            self.assertEqual(ref["cutoff"], 78.6)
+            self.assertEqual(ref["options"][0]["gap"], gap)
+            self.assertEqual(ref["options"][0]["direction"], direction)
+
     def test_empty_history_has_no_lines(self):
         chart = build_growth_chart([])
 

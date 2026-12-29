@@ -167,7 +167,7 @@ def index():
         latest_recommendation_missing=bool(latest_log and not latest_has_recommendation),
         is_degraded_recommendation=is_degraded_recommendation,
         recommendation_points=recommendation_points,
-        growth_chart=build_growth_chart(selected_logs),
+        growth_chart=build_growth_chart(selected_logs, selected_child.data.get("jenis_kelamin") if selected_child else None),
         child_count=len(children),
         latest_measurement=format_measurement_date(latest_data.get("tanggal_ukur")),
         risk_count=risk_count,

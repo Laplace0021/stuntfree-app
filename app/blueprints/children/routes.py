@@ -102,7 +102,7 @@ def growth_form(child_id):
         "children/growth.html",
         child=child,
         growth_logs=logs.rows,
-        growth_chart=build_growth_chart(logs.rows),
+        growth_chart=build_growth_chart(logs.rows, child.data.get("jenis_kelamin")),
         recommendations=recommendations.rows,
         pending_log=pending_log,
         recommendation_log_ids=recommendation_targets,
