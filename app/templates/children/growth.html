@@ -124,11 +124,11 @@
         <tbody>
         {% for log in growth_logs %}
           <tr>
-            <td data-label="Tanggal ukur">{{ format_measurement_date(log.data.get("tanggal_ukur")) }}</td>
-            <td data-label="Usia (bulan)">{{ log.data.get("usia_bulan", "-") }}</td>
-            <td data-label="Berat (kg)">{{ format_measurement_value(log.data.get("berat_badan")) }}</td>
-            <td data-label="Tinggi (cm)">{{ format_measurement_value(log.data.get("tinggi_badan")) }}</td>
-            <td data-label="Status PB/U atau TB/U">{{ log.data.get("status_stunting", "-") }}</td>
+            <td>{{ format_measurement_date(log.data.get("tanggal_ukur")) }}</td>
+            <td>{{ log.data.get("usia_bulan", "-") }}</td>
+            <td>{{ format_measurement_value(log.data.get("berat_badan")) }}</td>
+            <td>{{ format_measurement_value(log.data.get("tinggi_badan")) }}</td>
+            <td>{{ log.data.get("status_stunting", "-") }}</td>
             <td class="measurement-actions">
               <details>
                 <summary>Edit</summary>

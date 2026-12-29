@@ -29,7 +29,7 @@
           <div><dt>Berat badan</dt><dd>{{ latest.get("berat_badan", "–") }} kg</dd></div>
         </dl>
       {% endif %}
-      <a class="button primary" href="{{ url_for('children.growth_form', child_id=selected_child.id) }}">Pengukuran anak</a>
+      <a class="button primary" href="{{ url_for('children.growth_form', child_id=selected_child.id) }}">Buka pengukuran anak</a>
     {% else %}
       <p>Tambahkan profil anak untuk mulai memantau pertumbuhannya.</p>
     {% endif %}
@@ -45,7 +45,6 @@
           <span class="pill{% if 'pendek' in status|lower %} pill-risk{% endif %}">{{ status }}</span>
         </div>
         {% if summary_token %}{% include "components/ai_summary.html" %}{% endif %}
-        <button class="ask-about-result" type="button" data-chat-open aria-haspopup="dialog" aria-controls="chat-panel" hidden>Tanya asisten AI</button>
         {% with reminder_name=selected_child.data.get("nama_anak", "anak") %}{% include "components/reminder.html" %}{% endwith %}
         {% set chart_name = selected_child.data.get("nama_anak", "anak") %}
         {% include "components/growth_chart.html" %}

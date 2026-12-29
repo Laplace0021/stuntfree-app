@@ -4,6 +4,8 @@ import math
 
 
 CENT = Decimal("0.01")
+CHART_LEFT = 48
+CHART_RIGHT = 620
 
 
 def format_measurement_date(value) -> str:
@@ -58,11 +60,14 @@ def _metric_series(rows, field, y_top, y_bottom):
     upper = maximum + padding
     points = []
     for index, row in values:
-        # Use the same percentage scale for the SVG lines, markers and date ticks.
-        x = 50 if len(rows) == 1 else 100 * index / (len(rows) - 1)
+        x = (
+            (CHART_LEFT + CHART_RIGHT) / 2
+            if len(rows) == 1
+            else CHART_LEFT + index * (CHART_RIGHT - CHART_LEFT) / (len(rows) - 1)
+        )
         y = y_bottom - (row[field] - lower) / (upper - lower) * (y_bottom - y_top)
         points.append({
-            "x": round(x, 3),
+            "x": round(x, 1),
             "y": round(y, 1),
             "value": format_measurement_value(row[field]),
             "date": row["date"],

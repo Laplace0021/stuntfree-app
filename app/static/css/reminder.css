@@ -23,12 +23,6 @@
 .wa-preview { background:var(--subtle); padding:14px; border-radius:14px; overflow-wrap:anywhere; }
 #reminder .wa-preview p { margin-top:10px; padding:10px 12px; background:white; border-radius:4px 12px 12px; }
 #reminder footer { justify-content:flex-end; }
-#reminder .wa-heading { display:flex; align-items:center; justify-content:space-between; }
-#reminder .wa-heading button { font-size:.875rem; }
-@media(max-width:360px) {
-  .wa-time { flex-direction:column; }
-  #reminder footer { flex-wrap:wrap; }
-}
 @media(max-width:520px) {
   #reminder form { padding:16px; gap:14px; }
   #reminder footer button,.wa-actions button { flex:auto; font-size:.87rem; padding-inline:10px; }

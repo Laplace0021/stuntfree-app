@@ -43,8 +43,8 @@ try:
 except ImportError:
     pass
 
-DEFAULT_MODEL = "gemma-4-26b-a4b-it"
-DEFAULT_FALLBACK_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_FALLBACK_MODEL = "gemma-4-26b-a4b-it"
 DEFAULT_TIMEOUT_MS = 10_000
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
@@ -68,6 +68,7 @@ Gunakan usia, jenis kelamin, berat, dan tinggi pada data pengguna untuk menyesua
 Aturan wajib:
 1. Klasifikasi resmi pada 'data_pengguna.official_category' TIDAK BOLEH diubah, diperhalus, atau ditambah.
    Prediksi XGBoost adalah pembanding saja, bukan klasifikasi resmi. Jangan menyebut label prediksi pembanding sebagai hasil anak.
+   Di seluruh jawaban, jangan gunakan label kategori lain seperti normal, pendek, tinggi, atau kategori gizi lain kecuali bagian dari official_category.
 2. Jangan menulis Z-score, angka pengukuran, atau ambang batas baru.
 3. Jangan menjanjikan waktu pemulihan atau kepastian hasil.
 4. Jangan menyarankan obat, antibiotik, atau suplemen.
@@ -211,6 +212,13 @@ class GemmaService:
         fallback = self.fallback_model
         if system == CHAT_SYSTEM:
             fallback = os.getenv("CHAT_FALLBACK_MODEL", fallback).strip()
+        elif system == REKOMENDASI_SYSTEM:
+            # Reuse the model already configured for the working dashboard
+            # summary unless recommendations have their own explicit override.
+            fallback = os.getenv(
+                "RECOMMENDATION_FALLBACK_MODEL",
+                os.getenv("SUMMARY_FALLBACK_MODEL", fallback),
+            ).strip()
         elif system == SUMMARY_SYSTEM:
             fallback = os.getenv("SUMMARY_FALLBACK_MODEL", fallback).strip()
 

@@ -4,7 +4,10 @@
          data-csrf="{{ csrf_token() }}"
          data-auto="{{ 'true' if recommendation_auto_generate else 'false' }}"
          aria-busy="{{ 'true' if recommendation_auto_generate else 'false' }}">
-  <strong>{{ recommendation_category or "Rekomendasi Gemma" }}</strong>
+  <div class="recommendation-heading">
+    <img class="recommendation-icon" src="{{ url_for('static', filename='img/stuntfree-health-mark.svg') }}" alt="">
+    <strong>{{ recommendation_category or "Rekomendasi Gemma" }}</strong>
+  </div>
   <p data-recommendation-status role="status" aria-live="polite">
     {% if recommendation_auto_generate %}
       Gemma sedang membaca hasil pengukuran dan menyiapkan saran…

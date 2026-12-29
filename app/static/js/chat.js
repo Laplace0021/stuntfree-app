@@ -1,25 +1,27 @@
+const toggle = document.querySelector(".chat-toggle");
 const panel = document.querySelector("#chat-panel");
 const input = panel.querySelector("input");
 const log = panel.querySelector("[role=log]");
-const finePointer = matchMedia("(pointer: fine)");
-// Some mobile browsers shrink only the visual viewport when the keyboard opens.
-function fitChat() {
-  const viewport = window.visualViewport;
-  if (!panel.open || !viewport || viewport.scale !== 1) return;
-  panel.style.setProperty("--visible-height", viewport.height + "px");
-  panel.style.setProperty("--visible-top", viewport.offsetTop + "px");
+let chatTrigger = toggle;
+function showChat(open) {
+  panel.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.querySelector(".arrow").src = open ? "/static/img/1032a203d93e84cc.svg" : "/static/img/bb821143368433be.svg";
+  if (open) input?.focus({preventScroll: true});
+  else chatTrigger.focus({preventScroll: true});
 }
-window.visualViewport?.addEventListener("resize", fitChat);
-window.visualViewport?.addEventListener("scroll", fitChat);
-
+toggle.addEventListener("click", () => {
+  if (panel.hidden) chatTrigger = toggle;
+  showChat(panel.hidden);
+});
 document.querySelectorAll("[data-chat-open]").forEach(button => {
-  button.hidden = false;
   button.addEventListener("click", () => {
-    panel.showModal();
-    fitChat();
-    log.scrollTop = log.scrollHeight;
-    if (finePointer.matches) input?.focus({preventScroll: true});
+    chatTrigger = button;
+    showChat(true);
   });
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !panel.hidden && !document.querySelector("dialog[open]")) showChat(false);
 });
 
 function appendMessage(text, sender) {
@@ -51,11 +53,11 @@ async function reply(question) {
   input.value = "";
   if (chatForm.dataset.mode === "sample") {
     appendMessage(sampleAnswer(question), "bot");
-    if (finePointer.matches) input.focus({preventScroll: true});
+    input.focus({preventScroll: true});
     return;
   }
 
-  const controls = panel.querySelectorAll(".quick-questions button, form button, form input");
+  const controls = panel.querySelectorAll("button, input");
   controls.forEach(control => { control.disabled = true; });
   appendMessage("Menyiapkan jawaban…", "bot");
   const pending = log.lastElementChild;
@@ -90,7 +92,7 @@ async function reply(question) {
     controls.forEach(control => { control.disabled = false; });
     if (pending.className === "chat-error") input.value = question;
     log.scrollTop = log.scrollHeight;
-    if (panel.open && finePointer.matches) input.focus({preventScroll: true});
+    if (!panel.hidden) input.focus({preventScroll: true});
   }
 }
 

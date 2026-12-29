@@ -41,14 +41,14 @@ class ModelFallbackTests(unittest.TestCase):
         return self.svc.generate_rekomendasi("Normal", 18, 82, 0, berat_kg=11)
 
     def test_primary_success(self):
-        self.assertEqual(self.recommend(VALID)["model"], "gemma-4-26b-a4b-it")
+        self.assertEqual(self.recommend(VALID)["model"], "gemini-3.1-flash-lite")
         self.generate.assert_called_once()
 
     def test_transient_error_then_success(self):
-        self.assertEqual(self.recommend(Busy(), VALID)["model"], "gemini-3.1-flash-lite")
+        self.assertEqual(self.recommend(Busy(), VALID)["model"], "gemma-4-26b-a4b-it")
         calls = self.generate.call_args_list
         self.assertEqual([c.kwargs["model"] for c in calls],
-                         ["gemma-4-26b-a4b-it", "gemini-3.1-flash-lite"])
+                         ["gemini-3.1-flash-lite", "gemma-4-26b-a4b-it"])
         for call in calls:
             options = call.kwargs["config"].http_options
             self.assertEqual(options.timeout, 10000)

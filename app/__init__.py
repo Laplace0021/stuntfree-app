@@ -28,7 +28,6 @@ def create_app() -> Flask:
     app.config.from_object(Config)
     login_manager = LoginManager()
     login_manager.login_view = "auth.login"
-    login_manager.login_message = "Silakan masuk untuk membuka halaman ini."
     login_manager.init_app(app)
 
     @app.context_processor
