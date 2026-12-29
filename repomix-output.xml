@@ -1,0 +1,1737 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+.agents/
+  skills/
+    appwrite-cli/
+      SKILL.md
+    appwrite-python/
+      SKILL.md
+app/
+  blueprints/
+    auth/
+      __init__.py
+      routes.py
+    children/
+      __init__.py
+      routes.py
+    dashboard/
+      __init__.py
+      routes.py
+    __init__.py
+  models/
+    __init__.py
+    child_model.py
+    growth_model.py
+    recommendation_model.py
+    user_model.py
+  services/
+    __init__.py
+    age_service.py
+    appwrite_service.py
+    growth_validation.py
+    ml_service.py
+  static/
+    css/
+      .gitkeep
+    js/
+      .gitkeep
+  templates/
+    auth/
+      login.html
+      register.html
+    children/
+      growth.html
+      index.html
+      new.html
+    dashboard/
+      index.html
+    base.html
+  __init__.py
+  config.py
+tests/
+  test_age_service.py
+  test_appwrite_lazy_startup.py
+  test_growth_validation.py
+.gitignore
+appwrite.config.json
+pyproject.toml
+requirements.txt
+run.py
+wsgi.py
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="app/services/age_service.py">
+from datetime import date
+
+
+def age_in_months(birth_date: str, as_of: date) -> int:
+    born = date.fromisoformat(str(birth_date)[:10])
+    months = (as_of.year - born.year) * 12 + as_of.month - born.month
+    if as_of.day < born.day:
+        months -= 1
+    return months
+</file>
+
+<file path="app/services/growth_validation.py">
+def validate_measurement_age_and_gender(age_months: int, gender: int) -> None:
+    if age_months < 0:
+        raise ValueError(f"Usia hasil perhitungan tidak valid: {age_months} bulan.")
+    if age_months > 59:
+        raise ValueError(
+            f"Usia anak saat ini {age_months} bulan; pengukuran hanya mendukung "
+            "anak usia 0-59 bulan."
+        )
+    if gender not in (0, 1):
+        raise ValueError("Kode jenis kelamin tidak valid; harus 0 atau 1.")
+</file>
+
+<file path="app/templates/children/growth.html">
+{% extends "base.html" %}
+{% block content %}
+<h1>Pengukuran Pertumbuhan</h1>
+<h2>{{ child.data.get("nama_anak", "Tanpa nama") }}</h2>
+<p>Masukkan data pengukuran terbaru untuk anak yang dipilih.</p>
+{% if can_measure %}
+<form method="post" action="{{ url_for('children.add_growth_log', child_id=child.id) }}">
+  <p>
+    <label for="usia_bulan">Usia (bulan)</label><br>
+    <input id="usia_bulan" type="number" min="0" max="59" value="{{ usia_bulan }}" readonly>
+  </p>
+  <p>
+    <label for="berat_badan">Berat badan (kg)</label><br>
+    <input id="berat_badan" name="berat_badan" type="number" min="0" step="0.01" required>
+  </p>
+  <p>
+    <label for="tinggi_badan">Tinggi badan (cm)</label><br>
+    <input id="tinggi_badan" name="tinggi_badan" type="number" min="0" step="0.01" required>
+  </p>
+  <input name="jenis_kelamin" type="hidden" value="{{ child.data.get('jenis_kelamin', 1) }}">
+  <button type="submit">Simpan pengukuran</button>
+</form>
+{% else %}
+<p role="status">Usia anak saat ini {{ usia_bulan }} bulan. Pengukuran hanya mendukung anak usia 0-59 bulan.</p>
+{% endif %}
+
+<h2>Riwayat pengukuran</h2>
+{% if growth_logs %}
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Tanggal ukur</th>
+      <th scope="col">Usia (bulan)</th>
+      <th scope="col">Berat (kg)</th>
+      <th scope="col">Tinggi (cm)</th>
+      <th scope="col">Status</th>
+      <th scope="col">Estimasi pemulihan ke normal</th>
+    </tr>
+  </thead>
+  <tbody>
+{% for log in growth_logs %}
+    <tr>
+      <td>{{ log.data.get("tanggal_ukur", "-") }}</td>
+      <td>{{ log.data.get("usia_bulan", "-") }}</td>
+      <td>{{ log.data.get("berat_badan", "-") }}</td>
+      <td>{{ log.data.get("tinggi_badan", "-") }}</td>
+      <td>{{ log.data.get("status_stunting", "-") }}</td>
+      {% set recovery_months = log.data.get("prediksi_durasi") %}
+      <td>{% if recovery_months is not none %}{{ recovery_months }} bulan{% else %}-{% endif %}</td>
+    </tr>
+{% endfor %}
+  </tbody>
+</table>
+<p>Durasi ini memperkirakan waktu dari status stunting atau risiko stunting hingga normal. Contoh: 6 berarti sekitar 6 bulan.</p>
+{% else %}
+<p>Belum ada riwayat pengukuran.</p>
+{% endif %}
+<p><a href="{{ url_for('children.index') }}">Pilih anak lain</a></p>
+{% endblock %}
+</file>
+
+<file path="app/templates/children/new.html">
+{% extends "base.html" %}
+{% block content %}
+<h1>Daftarkan Anak</h1>
+<p>Isi data anak terlebih dahulu. Setelah disimpan, Anda akan diarahkan ke form pengukuran pertumbuhan.</p>
+<form method="post" action="{{ url_for('children.add_child') }}">
+  <p>
+    <label for="nama_anak">Nama anak</label><br>
+    <input id="nama_anak" name="nama_anak" required>
+  </p>
+  <p>
+    <label for="tanggal_lahir">Tanggal lahir</label><br>
+    <input id="tanggal_lahir" name="tanggal_lahir" type="date" required>
+  </p>
+  <p>
+    <label for="jenis_kelamin">Jenis kelamin</label><br>
+    <select id="jenis_kelamin" name="jenis_kelamin" required>
+      <option value="1">Laki-laki</option>
+      <option value="0">Perempuan</option>
+    </select>
+  </p>
+  <button type="submit">Daftarkan dan lanjutkan</button>
+</form>
+<p><a href="{{ url_for('dashboard.index') }}">Kembali ke dashboard</a></p>
+{% endblock %}
+</file>
+
+<file path="tests/test_age_service.py">
+import unittest
+from datetime import date
+
+from app.services.age_service import age_in_months
+
+
+class AgeInMonthsTests(unittest.TestCase):
+    def test_age_increments_on_monthly_birthday(self):
+        self.assertEqual(age_in_months("2025-01-15", date(2025, 2, 14)), 0)
+        self.assertEqual(age_in_months("2025-01-15", date(2025, 2, 15)), 1)
+
+    def test_age_counts_years_as_months(self):
+        self.assertEqual(age_in_months("2024-12-31", date(2025, 12, 30)), 11)
+        self.assertEqual(age_in_months("2024-12-31", date(2025, 12, 31)), 12)
+
+
+if __name__ == "__main__":
+    unittest.main()
+</file>
+
+<file path="tests/test_appwrite_lazy_startup.py">
+import unittest
+
+from app.services.appwrite_service import appwrite
+
+
+class LazyAppwriteStartupTests(unittest.TestCase):
+    def test_appwrite_service_can_be_created_without_starting_a_client(self):
+        self.assertIsNotNone(appwrite)
+
+
+if __name__ == "__main__":
+    unittest.main()
+</file>
+
+<file path="tests/test_growth_validation.py">
+import unittest
+
+from app.services.growth_validation import validate_measurement_age_and_gender
+
+
+class GrowthValidationTests(unittest.TestCase):
+    def test_accepts_supported_age_and_gender_boundaries(self):
+        self.assertIsNone(validate_measurement_age_and_gender(0, 0))
+        self.assertIsNone(validate_measurement_age_and_gender(59, 1))
+
+    def test_reports_actual_age_when_child_is_outside_under_five_range(self):
+        with self.assertRaisesRegex(ValueError, "60 bulan.*0-59 bulan"):
+            validate_measurement_age_and_gender(60, 1)
+
+    def test_reports_unsupported_gender_separately(self):
+        with self.assertRaisesRegex(ValueError, "jenis kelamin.*0 atau 1"):
+            validate_measurement_age_and_gender(24, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+</file>
+
+<file path="pyproject.toml">
+[tool.vercel]
+entrypoint = "run:app"
+</file>
+
+<file path="wsgi.py">
+import os
+import sys
+
+
+project_home = os.path.dirname(os.path.abspath(__file__))
+if project_home not in sys.path:
+    sys.path.insert(0, project_home)
+
+from app import create_app
+
+application = create_app()
+</file>
+
+<file path=".agents/skills/appwrite-cli/SKILL.md">
+---
+name: appwrite-cli
+description: How to use the Appwrite CLI well. Covers when to use appwrite.config.json vs `appwrite client`, pull/push vs one-shot service calls, type-safe SDK and model generation, query flags, CI auth, Cloud regional endpoints, function/site variables, and traps that `--help` will not mention. Does not catalog commands — run `appwrite <command> --help` for flags. Use whenever running `appwrite`, deploying or pulling functions/sites/tables, generating application code from a table schema, initializing or linking a project, scripting Appwrite, or when the user mentions the Appwrite CLI, appwrite.config.json, `appwrite generate`, `appwrite types`, or `appwrite client`.
+---
+
+
+# Appwrite CLI
+
+`appwrite <command> --help` already lists flags. Read it instead of guessing.
+
+## Config vs `client`
+
+A **real project** (repo, schema, functions, deploys, CI) lives in `appwrite.config.json`. Init once. Pull and push after that. Do not `appwrite client --project-id` on every command — the config already names the project.
+
+A **one-off** (inspect a user, patch one row, poke a remote you will not return to) uses `appwrite client`. Do not scaffold a project for a single API call.
+
+```bash
+# Good — project
+appwrite login
+appwrite list-projects --json
+appwrite init project --project-id <ID>
+appwrite pull table
+# edit appwrite.config.json, then:
+appwrite push table --force
+
+# Bad — project treated as a pile of API calls
+appwrite tablesdb create-table --database-id main --table-id songs ...
+appwrite tablesdb create-varchar-column --database-id main --table-id songs ...
+# the next clone has no record of this
+
+# Good — one-off (already logged in)
+appwrite client --project-id <ID>
+appwrite users get --user-id <ID> --json
+
+# Bad — one-off that litters a repo
+cd ~/some-unrelated-app && appwrite init project
+```
+
+No session? `appwrite client --endpoint https://<REGION>.cloud.appwrite.io/v1 --key "$APPWRITE_API_KEY" --project-id <ID>`.
+
+`appwrite client --project-id` writes `appwrite.config.json` in this directory (or updates one found walking up). That is how you link a folder quickly. Do not run it at the root of an unrelated repo. `APPWRITE_PROJECT_ID` / `APPWRITE_ENDPOINT` override the file without touching it — use those when you are already inside a project and need a one-shot against something else.
+
+## Auth is not the project
+
+| Layer | Lives in | Set with |
+|---|---|---|
+| Who you are (session or API key) | global CLI prefs | `appwrite login` or `appwrite client --key` |
+| Which project | `appwrite.config.json` | `init project`, `pull`, or `client --project-id` |
+
+`init project` talks to the **console**. It needs a login session. An API key cannot list organizations.
+
+```bash
+# Good — CI against a checked-in config
+appwrite client --key "$APPWRITE_API_KEY"
+appwrite push function --force
+
+# Bad — CI that bakes the key into the repo
+appwrite client --key 'standard_....'
+# and commits appwrite.config.json with secrets inside
+```
+
+Env beats the config: `APPWRITE_PROJECT_ID`, `APPWRITE_ENDPOINT`, `APPWRITE_ORGANIZATION_ID`. Check in the config (no secrets). Put keys in the environment.
+
+`--force` skips prompts. Agents and CI have no TTY, so a push that needs confirmation fails without it (`Pass --force instead`). Ask the user, then pass `--force`. Do not use it to skip a change table whose local column is empty.
+
+`appwrite login --switch` rotates saved accounts. `appwrite client --debug` prints the effective endpoint/project with credentials masked. `appwrite client --reset` signs out of everything.
+
+## Cloud endpoints
+
+`appwrite whoami` showing `https://cloud.appwrite.io/v1` is the **account** login host. Leave it. Project API calls use the region host (`https://fra.cloud.appwrite.io/v1`, and so on). `init project` and `client --project-id` pin that region into the config. Self-hosted: one endpoint for both.
+
+```bash
+# Good — project work uses the config's regional endpoint
+cat appwrite.config.json   # "endpoint": "https://fra.cloud.appwrite.io/v1"
+
+# Bad — "fixing" whoami
+appwrite client --endpoint https://fra.cloud.appwrite.io/v1
+# now login/session calls go to a region host they do not belong on
+```
+
+## Schema vs rows
+
+| Pull / push (config) | Service commands (not in the config) |
+|---|---|
+| settings, functions, sites, tables and columns, buckets, teams, webhooks, topics | rows, users, files, executions, messages |
+
+If it should survive a fresh clone, it belongs in the config. Edit the file, then push. Creating the same resources with `tablesdb create-*` or `functions create` bypasses the file the next `pull` / `push` expects.
+
+`databases` is deprecated. Use `tablesdb` and `push table`.
+
+If the change table shows remote values against empty local, the config is missing those fields. Pull that resource, then push. Do not `--force` through it, and do not pull everything as a ritual — `pull settings` is slow.
+
+```text
+   id            │ key             │ remote │ local
+  ───────────────┼─────────────────┼────────┼───────
+   Service       │ account         │ true   │
+   Auth method   │ email-password  │ true   │
+```
+
+```bash
+# Good — local column was empty, so sync first, then push
+appwrite pull settings
+appwrite push settings --force
+
+# Bad — empty local, forced through
+appwrite push settings --force
+```
+
+`push all --all --force` pushes every resource. Scope it (`push function --function-id api`) unless you mean that.
+
+`unique()` is fine for a one-shot row or user. Resources you will push need a **stable** `$id` in the config so the next pull matches.
+
+## Type-safe application code
+
+When writing application code against TablesDB, inspect `appwrite.config.json` before inventing interfaces, database IDs, table IDs, or column names. The generators read the local config; they do not inspect the remote schema. A stale config produces stale code.
+
+If the remote schema is the source of truth, update the config first with `appwrite pull table`. Do not pull over local, unpushed schema edits. If the local config is ahead, generate from it as-is.
+
+For TypeScript, prefer `appwrite generate`. It emits a complete TablesDB wrapper: database and table choices, create/update payloads, returned rows, query fields, and query values are checked by TypeScript. This is stronger than generated model interfaces alone.
+
+```bash
+appwrite generate
+```
+
+Use the generated API instead of dropping back to raw string IDs and handwritten payload types:
+
+```typescript
+import { databases, type Songs } from "./generated/appwrite/index.js";
+
+// Database lookup uses its ID; table lookup uses its name from the config.
+const songs = databases.use("main").use("Songs");
+
+const page = await songs.list({
+  queries: (query) => [
+    query.equal("published", true),
+    query.orderDesc("createdAt"),
+    query.limit(20),
+  ],
+});
+
+const first: Songs | undefined = page.rows[0];
+```
+
+Do not guess the literals in that example: read the generated types or the config. In particular, `.use()` for a table takes its `name`, which may differ from its `$id`. Let compilation expose a misspelled table, column, or wrong query value. Run the project's type checker after generation.
+
+`generate` currently provides the full wrapper for TypeScript. It detects client versus server output from the installed Appwrite package. Server output reads `APPWRITE_API_KEY`; never put that key in generated constants or commit it. Override language, import source, module extension, or client/server mode only when detection is wrong—read `appwrite generate --help` for those flags.
+
+For another supported language, or when the project deliberately uses the regular SDK directly, use `appwrite types <output-directory>`. It supports TypeScript (`ts`), JavaScript (`js`), PHP (`php`), Kotlin (`kotlin`), Swift (`swift`), Java (`java`), Dart (`dart`), and C# (`cs`). Pass these short values to `--language`; names such as `typescript` and `csharp` are not the command's accepted values. Generated files type row data, but they do **not** type-check raw database/table IDs or `Query` calls:
+
+For TypeScript, pass a `.ts` destination when the result will be imported as a module. Passing a directory instead creates `appwrite.d.ts` inside it.
+
+```bash
+appwrite types ./src/appwrite-types.ts --language ts
+```
+
+```typescript
+import { Client, TablesDB } from "appwrite";
+import type { Songs } from "./appwrite-types.js";
+
+// Read these values from appwrite.config.json and expose them through the
+// application's existing configuration mechanism.
+const client = new Client()
+  .setEndpoint("https://<REGION>.cloud.appwrite.io/v1")
+  .setProject("<PROJECT_ID>");
+const tablesDB = new TablesDB(client);
+
+const page = await tablesDB.listRows<Songs>({
+  databaseId: "main", // still an unchecked string
+  tableId: "songs",  // still an unchecked string
+});
+```
+
+Do not describe `types --strict` as “full type safety.” It only converts field names to the target language's naming conventions. Use `generate` when a fully typed TypeScript table API is the goal.
+
+Generated code is derived output. Do not patch it to fix a schema or naming problem; fix `appwrite.config.json` or the generator inputs and regenerate. After every table or column change, rerun the same generation command the repository uses and run its formatter/type checker. Preserve the repository's existing output path and check-in convention.
+
+## Functions and sites
+
+Variables live in `<path>/.env`, not in `appwrite.config.json`. `--with-variables` **replaces** the remote set from that file. Omit it unless you intend to sync secrets.
+
+```bash
+# Good — ship code, leave remote vars alone
+appwrite push function --function-id api --activate --force
+
+# Bad — remote vars you did not list locally are gone
+appwrite push function --function-id api --with-variables --force
+
+# Good — deploy without switching live traffic
+appwrite push function --function-id api --activate=false --force
+```
+
+`--async` returns before the build finishes. Local: `appwrite run function`.
+
+## Queries and output
+
+Prefer `--filter`, `--sort-asc` / `--sort-desc`, `--limit`, `--select`, `--cursor-after`. `--where` is deprecated. `--queries` only for Query JSON the flags cannot express.
+
+```bash
+# Good
+appwrite users list \
+  --filter 'emailVerification=true' \
+  --sort-desc '$createdAt' \
+  --limit 20 \
+  --json
+
+# Bad
+appwrite users list --queries '[{"method":"equal","attribute":"emailVerification","values":[true]}]'
+```
+
+`--filter` parses `true` / `false` / `null`, numbers, and JSON arrays. Repeat the flag to AND. List pages cap at 100; prefer `--cursor-after <lastId>` over a large `--offset`.
+
+`--json` for scripts (empty fields dropped). `--raw` for the unfiltered payload. Secrets stay redacted unless `--show-secrets`.
+
+## The config file itself
+
+The CLI walks **up** from cwd looking for `appwrite.config.json` (or the legacy `appwrite.json`). `push` from `functions/api/` still hits the project root. A stray config in a parent directory will capture you.
+
+Split large projects with `includes` — each value is a relative `.json` array. A resource cannot be both inline and included. Function and site `path` values resolve relative to the include file, not the repo root.
+
+Do not invent the file from memory. `init project` or `pull` writes a valid one. Then edit.
+</file>
+
+<file path=".agents/skills/appwrite-python/SKILL.md">
+---
+name: appwrite-python
+description: Appwrite Python SDK skill. Use when building server-side Python applications with Appwrite, including Django, Flask, and FastAPI integrations. Covers user management, database/table CRUD, file storage, and functions via API keys.
+---
+
+
+# Appwrite Python SDK
+
+## Installation
+
+```bash
+pip install appwrite
+```
+
+## Setting Up the Client
+
+```python
+from appwrite.client import Client
+from appwrite.id import ID
+from appwrite.query import Query
+from appwrite.services.users import Users
+from appwrite.services.tables_db import TablesDB
+from appwrite.services.storage import Storage
+from appwrite.services.functions import Functions
+from appwrite.enums.o_auth_provider import OAuthProvider
+
+import os
+
+client = (Client()
+    .set_endpoint('https://<REGION>.cloud.appwrite.io/v1')
+    .set_project(os.environ['APPWRITE_PROJECT_ID'])
+    .set_key(os.environ['APPWRITE_API_KEY']))
+```
+
+## Code Examples
+
+### User Management
+
+```python
+users = Users(client)
+
+# Create user
+user = users.create(ID.unique(), 'user@example.com', None, 'password123', 'User Name')
+
+# List users
+result = users.list([Query.limit(25)])
+
+# Get user
+fetched = users.get('[USER_ID]')
+
+# Delete user
+users.delete('[USER_ID]')
+```
+
+### Database Operations
+
+> **Note:** Use `TablesDB` (not the deprecated `Databases` class) for all new code. Only use `Databases` if the existing codebase already relies on it or the user explicitly requests it.
+>
+> **Tip:** Prefer keyword arguments (e.g., `database_id='...'`) over positional arguments for all SDK method calls. Only use positional style if the existing codebase already uses it or the user explicitly requests it.
+
+```python
+tables_db = TablesDB(client)
+
+# Create database
+db = tables_db.create(ID.unique(), 'My Database')
+
+# Create row
+doc = tables_db.create_row('[DATABASE_ID]', '[TABLE_ID]', ID.unique(), {
+    'title': 'Hello World'
+})
+
+# Query rows
+results = tables_db.list_rows('[DATABASE_ID]', '[TABLE_ID]', [
+    Query.equal('title', 'Hello World'),
+    Query.limit(10)
+])
+
+# Get row
+row = tables_db.get_row('[DATABASE_ID]', '[TABLE_ID]', '[ROW_ID]')
+
+# Update row
+tables_db.update_row('[DATABASE_ID]', '[TABLE_ID]', '[ROW_ID]', {
+    'title': 'Updated'
+})
+
+# Delete row
+tables_db.delete_row('[DATABASE_ID]', '[TABLE_ID]', '[ROW_ID]')
+```
+
+#### String Column Types
+
+> **Note:** The legacy `string` type is deprecated. Use explicit column types for all new columns.
+
+| Type | Max characters | Indexing | Storage |
+|------|---------------|----------|---------|
+| `varchar` | 16,383 | Full index (if size ≤ 768) | Inline in row |
+| `text` | 16,383 | Prefix only | Off-page |
+| `mediumtext` | 4,194,303 | Prefix only | Off-page |
+| `longtext` | 1,073,741,823 | Prefix only | Off-page |
+
+- `varchar` is stored inline and counts towards the 64 KB row size limit. Prefer for short, indexed fields like names, slugs, or identifiers.
+- `text`, `mediumtext`, and `longtext` are stored off-page (only a 20-byte pointer lives in the row), so they don't consume the row size budget. `size` is not required for these types.
+
+```python
+# Create table with explicit string column types
+tables_db.create_table(
+    database_id='[DATABASE_ID]',
+    table_id=ID.unique(),
+    name='articles',
+    columns=[
+        {'key': 'title',    'type': 'varchar',    'size': 255, 'required': True},   # inline, fully indexable
+        {'key': 'summary',  'type': 'text',                    'required': False},  # off-page, prefix index only
+        {'key': 'body',     'type': 'mediumtext',              'required': False},  # up to ~4 M chars
+        {'key': 'raw_data', 'type': 'longtext',                'required': False},  # up to ~1 B chars
+    ]
+)
+```
+
+### Query Methods
+
+```python
+# Filtering
+Query.equal('field', 'value')             # == (or pass list for IN)
+Query.not_equal('field', 'value')         # !=
+Query.less_than('field', 100)             # <
+Query.less_than_equal('field', 100)       # <=
+Query.greater_than('field', 100)          # >
+Query.greater_than_equal('field', 100)    # >=
+Query.between('field', 1, 100)            # 1 <= field <= 100
+Query.is_null('field')                    # is null
+Query.is_not_null('field')                # is not null
+Query.starts_with('field', 'prefix')      # starts with
+Query.ends_with('field', 'suffix')        # ends with
+Query.contains('field', 'sub')            # contains (string or array)
+Query.search('field', 'keywords')         # full-text search (requires index)
+
+# Sorting
+Query.order_asc('field')
+Query.order_desc('field')
+
+# Pagination
+Query.limit(25)                           # max rows (default 25, max 100)
+Query.offset(0)                           # skip N rows
+Query.cursor_after('[ROW_ID]')            # cursor pagination (preferred)
+Query.cursor_before('[ROW_ID]')
+
+# Selection & Logic
+Query.select(['field1', 'field2'])        # return only specified fields
+Query.or_queries([Query.equal('a', 1), Query.equal('b', 2)])   # OR
+Query.and_queries([Query.greater_than('age', 18), Query.less_than('age', 65)])  # AND (default)
+Query.relationship('comments', [Query.equal('approved', True), Query.limit(25)])  # related documents
+
+# Aggregations (optional alias)
+Query.count('*', 'total')
+Query.sum('amount', 'revenue')
+Query.avg('score', 'avg_score')
+Query.min('price', 'min_price')
+Query.max('price', 'max_price')
+
+# Grouping
+Query.group_by(['status', 'year'])
+Query.having([Query.greater_than('total', 1)])
+Query.distinct()
+
+# Joins (table id, left key, right key, operator, alias)
+Query.join('orders', '$id', 'customerId')
+Query.left_join('orders', '$id', 'customerId', '=', 'ord')
+Query.left_join('orders', 'ord', [
+    Query.on('$id', 'customerId'),
+    Query.equal('ord.status', 'paid'),
+])
+
+# Fluent builder. Pass build() into list methods.
+queries = (
+    Query.builder()
+    .equal('status', 'published')
+    .left_join('orders', '$id', 'customerId', '=', 'ord')
+    .count('*', 'total')
+    .group_by(['status'])
+    .limit(25)
+    .build()
+)
+
+tables_db.list_rows('[DATABASE_ID]', '[TABLE_ID]', queries)
+```
+
+### File Storage
+
+```python
+from appwrite.input_file import InputFile
+
+storage = Storage(client)
+
+# Upload file
+file = storage.create_file('[BUCKET_ID]', ID.unique(), InputFile.from_path('/path/to/file.png'))
+
+# List files
+files = storage.list_files('[BUCKET_ID]')
+
+# Delete file
+storage.delete_file('[BUCKET_ID]', '[FILE_ID]')
+```
+
+#### InputFile Factory Methods
+
+```python
+from appwrite.input_file import InputFile
+
+InputFile.from_path('/path/to/file.png')             # from filesystem path
+InputFile.from_bytes(byte_data, 'file.png')          # from bytes
+InputFile.from_string('Hello world', 'hello.txt')    # from string content
+```
+
+### Teams
+
+```python
+from appwrite.services.teams import Teams
+
+teams = Teams(client)
+
+# Create team
+team = teams.create(ID.unique(), 'Engineering')
+
+# List teams
+team_list = teams.list()
+
+# Create membership (invite user by email)
+membership = teams.create_membership('[TEAM_ID]', roles=['editor'], email='user@example.com')
+
+# List memberships
+members = teams.list_memberships('[TEAM_ID]')
+
+# Update membership roles
+teams.update_membership('[TEAM_ID]', '[MEMBERSHIP_ID]', roles=['admin'])
+
+# Delete team
+teams.delete('[TEAM_ID]')
+```
+
+> **Role-based access:** Use `Role.team('[TEAM_ID]')` for all team members or `Role.team('[TEAM_ID]', 'editor')` for a specific team role when setting permissions.
+
+### Serverless Functions
+
+```python
+functions = Functions(client)
+
+# Execute function
+execution = functions.create_execution('[FUNCTION_ID]', body='{"key": "value"}')
+
+# List executions
+executions = functions.list_executions('[FUNCTION_ID]')
+```
+
+#### Writing a Function Handler (Python runtime)
+
+```python
+# src/main.py — Appwrite Function entry point
+def main(context):
+    # context.req — request object
+    #   .body        — raw request body (string)
+    #   .body_json   — parsed JSON body (dict, or None if not JSON)
+    #   .headers     — request headers (dict)
+    #   .method      — HTTP method (GET, POST, etc.)
+    #   .path        — URL path
+    #   .query       — parsed query parameters (dict)
+    #   .query_string — raw query string
+
+    context.log('Processing: ' + context.req.method + ' ' + context.req.path)
+
+    if context.req.method == 'GET':
+        return context.res.json({'message': 'Hello from Appwrite Function!'})
+
+    data = context.req.body_json or {}
+    if 'name' not in data:
+        context.error('Missing name field')
+        return context.res.json({'error': 'Name is required'}, 400)
+
+    # Response methods
+    return context.res.json({'success': True})                    # JSON response
+    # return context.res.text('Hello')                           # plain text
+    # return context.res.empty()                                 # 204 No Content
+    # return context.res.redirect('https://example.com')         # 302 Redirect
+    # return context.res.send('data', 200, {'X-Custom': '1'})   # custom response
+```
+
+### Server-Side Rendering (SSR) Authentication
+
+SSR apps (Flask, Django, FastAPI, etc.) use the **server SDK** to handle auth. You need two clients:
+
+- **Admin client** — uses an API key, creates sessions, bypasses rate limits (reusable singleton)
+- **Session client** — uses a session cookie, acts on behalf of a user (create per-request, never share)
+
+```python
+from appwrite.client import Client
+from appwrite.services.account import Account
+from flask import request, jsonify, make_response, redirect
+
+# Admin client (reusable)
+admin_client = (Client()
+    .set_endpoint('https://<REGION>.cloud.appwrite.io/v1')
+    .set_project('[PROJECT_ID]')
+    .set_key(os.environ['APPWRITE_API_KEY']))
+
+# Session client (create per-request)
+session_client = (Client()
+    .set_endpoint('https://<REGION>.cloud.appwrite.io/v1')
+    .set_project('[PROJECT_ID]'))
+
+session = request.cookies.get('a_session_[PROJECT_ID]')
+if session:
+    session_client.set_session(session)
+```
+
+#### Email/Password Login
+
+```python
+@app.post('/login')
+def login():
+    account = Account(admin_client)
+    session = account.create_email_password_session(
+        request.json['email'], request.json['password']
+    )
+
+    # Cookie name must be a_session_<PROJECT_ID>
+    resp = make_response(jsonify({'success': True}))
+    resp.set_cookie('a_session_[PROJECT_ID]', session['secret'],
+                    httponly=True, secure=True, samesite='Strict',
+                    expires=session['expire'], path='/')
+    return resp
+```
+
+#### Authenticated Requests
+
+```python
+@app.get('/user')
+def get_user():
+    session = request.cookies.get('a_session_[PROJECT_ID]')
+    if not session:
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    session_client = (Client()
+        .set_endpoint('https://<REGION>.cloud.appwrite.io/v1')
+        .set_project('[PROJECT_ID]')
+        .set_session(session))
+
+    account = Account(session_client)
+    return jsonify(account.get())
+```
+
+#### OAuth2 SSR Flow
+
+```python
+# Step 1: Redirect to OAuth provider
+@app.get('/oauth')
+def oauth():
+    account = Account(admin_client)
+    redirect_url = account.create_o_auth2_token(
+        OAuthProvider.Github,
+        'https://example.com/oauth/success',
+        'https://example.com/oauth/failure',
+    )
+    return redirect(redirect_url)
+
+# Step 2: Handle callback — exchange token for session
+@app.get('/oauth/success')
+def oauth_success():
+    account = Account(admin_client)
+    session = account.create_session(request.args['userId'], request.args['secret'])
+
+    resp = make_response(jsonify({'success': True}))
+    resp.set_cookie('a_session_[PROJECT_ID]', session['secret'],
+                    httponly=True, secure=True, samesite='Strict',
+                    expires=session['expire'], path='/')
+    return resp
+```
+
+> **Cookie security:** Always use `httponly`, `secure`, and `samesite='Strict'` to prevent XSS. The cookie name must be `a_session_<PROJECT_ID>`.
+
+> **Forwarding user agent:** Call `session_client.set_forwarded_user_agent(request.headers.get('user-agent'))` to record the end-user's browser info for debugging and security.
+
+## Error Handling
+
+```python
+from appwrite.exception import AppwriteException
+
+try:
+    row = tables_db.get_row('[DATABASE_ID]', '[TABLE_ID]', '[ROW_ID]')
+except AppwriteException as e:
+    print(e.message)    # human-readable error message
+    print(e.code)       # HTTP status code (int)
+    print(e.type)       # Appwrite error type string (e.g. 'document_not_found')
+    print(e.response)   # full response body (dict)
+```
+
+**Common error codes:**
+
+| Code | Meaning |
+|------|---------|
+| `401` | Unauthorized — missing or invalid session/API key |
+| `403` | Forbidden — insufficient permissions for this action |
+| `404` | Not found — resource does not exist |
+| `409` | Conflict — duplicate ID or unique constraint violation |
+| `429` | Rate limited — too many requests, retry after backoff |
+
+## Permissions & Roles (Critical)
+
+Appwrite uses permission strings to control access to resources. Each permission pairs an action (`read`, `update`, `delete`, `create`, or `write` which grants create + update + delete) with a role target. By default, **no user has access** unless permissions are explicitly set at the row/file level or inherited from the table/bucket settings. Permissions are arrays of strings built with the `Permission` and `Role` helpers.
+
+```python
+from appwrite.permission import Permission
+from appwrite.role import Role
+```
+
+### Database Row with Permissions
+
+```python
+doc = tables_db.create_row('[DATABASE_ID]', '[TABLE_ID]', ID.unique(), {
+    'title': 'Hello World'
+}, [
+    Permission.read(Role.user('[USER_ID]')),     # specific user can read
+    Permission.update(Role.user('[USER_ID]')),   # specific user can update
+    Permission.read(Role.team('[TEAM_ID]')),     # all team members can read
+    Permission.read(Role.any()),                 # anyone (including guests) can read
+])
+```
+
+### File Upload with Permissions
+
+```python
+file = storage.create_file('[BUCKET_ID]', ID.unique(), InputFile.from_path('/path/to/file.png'), [
+    Permission.read(Role.any()),
+    Permission.update(Role.user('[USER_ID]')),
+    Permission.delete(Role.user('[USER_ID]')),
+])
+```
+
+> **When to set permissions:** Set row/file-level permissions when you need per-resource access control. If all rows in a table share the same rules, configure permissions at the table/bucket level and leave row permissions empty.
+
+> **Common mistakes:**
+> - **Forgetting permissions** — the resource becomes inaccessible to all users (including the creator)
+> - **`Role.any()` with `write`/`update`/`delete`** — allows any user, including unauthenticated guests, to modify or remove the resource
+> - **`Permission.read(Role.any())` on sensitive data** — makes the resource publicly readable
+</file>
+
+<file path="app/blueprints/auth/__init__.py">
+
+</file>
+
+<file path="app/blueprints/auth/routes.py">
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask_login import login_user, logout_user
+from appwrite.id import ID
+
+from app.models.user_model import AuthenticatedUser, UserModel
+from app.services.appwrite_service import appwrite
+
+auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+
+@auth_bp.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        nama = request.form.get("nama", "").strip()
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
+        phone = request.form.get("phone", "").strip()
+        role = request.form.get("role", "orang_tua")
+        try:
+            account_res = appwrite.users.create(
+                user_id=ID.unique(), email=email, password=password, name=nama
+            )
+            UserModel.create_profile(
+                account_res.id, nama, email, phone, role
+            )
+            flash("Registrasi berhasil! Silakan login.", "success")
+            return redirect(url_for("auth.login"))
+        except Exception as exc:
+            flash(f"Gagal mendaftar: {exc}", "danger")
+    return render_template("auth/register.html")
+
+
+@auth_bp.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        try:
+            email = request.form.get("email", "").strip()
+            password = request.form.get("password", "")
+            account = appwrite.account.create_email_password_session(email, password)
+            user_id = account.userid
+            profile = UserModel.get_by_id(user_id)
+            profile_data = profile.data if profile else {}
+            user_name = (
+                profile_data.get("nama_orang_tua", email)
+                if isinstance(profile_data, dict)
+                else email
+            )
+            user_role = (
+                profile_data.get("role", "orang_tua")
+                if isinstance(profile_data, dict)
+                else "orang_tua"
+            )
+            session.clear()
+            login_user(AuthenticatedUser(user_id, user_name, user_role))
+            flash("Berhasil masuk!", "success")
+            return redirect(url_for("dashboard.index"))
+        except Exception as exc:
+            flash(f"Login gagal: {exc}", "danger")
+    return render_template("auth/login.html")
+
+
+@auth_bp.get("/logout")
+def logout():
+    logout_user()
+    session.clear()
+    flash("Anda telah keluar.", "info")
+    return redirect(url_for("auth.login"))
+</file>
+
+<file path="app/blueprints/children/__init__.py">
+
+</file>
+
+<file path="app/blueprints/children/routes.py">
+from datetime import date, datetime
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from app.models.child_model import ChildModel
+from app.models.growth_model import GrowthModel
+from app.services.age_service import age_in_months
+from app.services.growth_validation import validate_measurement_age_and_gender
+from app.services.ml_service import MLService
+
+children_bp = Blueprint("children", __name__, url_prefix="/children")
+
+
+@children_bp.get("/")
+@login_required
+def index():
+    docs = ChildModel.get_by_user(current_user.id)
+    growth_logs_by_child = {
+        child.id: GrowthModel.get_by_child(child.id).rows
+        for child in docs.rows
+    }
+    return render_template(
+        "children/index.html",
+        children=docs.rows,
+        growth_logs_by_child=growth_logs_by_child,
+    )
+
+
+@children_bp.get("/new")
+@login_required
+def new_child():
+    return render_template("children/new.html")
+
+
+@children_bp.post("/add")
+@login_required
+def add_child():
+    try:
+        tanggal_lahir = date.fromisoformat(request.form["tanggal_lahir"])
+        if tanggal_lahir > date.today():
+            raise ValueError("tanggal lahir tidak boleh di masa depan")
+        child = ChildModel.create(
+            current_user.id,
+            request.form.get("nama_anak", "").strip(),
+            tanggal_lahir.isoformat(),
+            int(request.form["jenis_kelamin"]),
+        )
+        flash("Data anak berhasil ditambahkan. Silakan isi pengukuran pertumbuhan.", "success")
+        return redirect(url_for("children.growth_form", child_id=child.id))
+    except (KeyError, TypeError, ValueError) as exc:
+        flash(f"Data anak tidak valid: {exc}", "danger")
+    return redirect(url_for("children.index"))
+
+
+@children_bp.get("/<child_id>/growth")
+@login_required
+def growth_form(child_id):
+    child = ChildModel.get_by_id(child_id)
+    if not child or child.data.get("user_id") != current_user.id:
+        flash("Data anak tidak ditemukan.", "danger")
+        return redirect(url_for("children.index"))
+    try:
+        usia_bulan = age_in_months(child.data["tanggal_lahir"], date.today())
+    except (KeyError, TypeError, ValueError):
+        flash("Tanggal lahir anak tidak valid.", "danger")
+        return redirect(url_for("children.index"))
+    logs = GrowthModel.get_by_child(child_id)
+    return render_template(
+        "children/growth.html",
+        child=child,
+        growth_logs=logs.rows,
+        usia_bulan=usia_bulan,
+        can_measure=0 <= usia_bulan <= 59,
+    )
+
+
+@children_bp.post("/<child_id>/growth")
+@login_required
+def add_growth_log(child_id):
+    child = ChildModel.get_by_id(child_id)
+    if not child or child.data.get("user_id") != current_user.id:
+        flash("Data anak tidak ditemukan.", "danger")
+        return redirect(url_for("children.index"))
+    try:
+        waktu_ukur = datetime.now()
+        usia = age_in_months(child.data["tanggal_lahir"], waktu_ukur.date())
+        berat = float(request.form["berat_badan"])
+        tinggi = float(request.form["tinggi_badan"])
+        jenis_kelamin = int(request.form.get("jenis_kelamin", 1))
+        validate_measurement_age_and_gender(usia, jenis_kelamin)
+        status, durasi = MLService.predict_stunting(usia, berat, tinggi, jenis_kelamin)
+        GrowthModel.add_log(
+            anak_id=child_id,
+            tanggal_ukur=waktu_ukur.isoformat(),
+            usia_bulan=usia,
+            berat_badan=berat,
+            tinggi_badan=tinggi,
+            status_stunting=status,
+            prediksi_durasi=durasi,
+        )
+        flash(f"Pencatatan berhasil. Status Gizi: {status}", "info")
+    except (KeyError, TypeError, ValueError) as exc:
+        flash(f"Data pengukuran tidak valid: {exc}", "danger")
+    return redirect(url_for("children.growth_form", child_id=child_id))
+</file>
+
+<file path="app/blueprints/dashboard/__init__.py">
+
+</file>
+
+<file path="app/blueprints/dashboard/routes.py">
+from flask import Blueprint, render_template
+from flask_login import current_user, login_required
+
+dashboard_bp = Blueprint("dashboard", __name__)
+
+
+@dashboard_bp.get("/")
+@login_required
+def index():
+    return render_template("dashboard/index.html", user_name=current_user.name)
+</file>
+
+<file path="app/blueprints/__init__.py">
+
+</file>
+
+<file path="app/models/__init__.py">
+
+</file>
+
+<file path="app/models/child_model.py">
+from appwrite.id import ID
+from appwrite.query import Query
+
+from app.services.appwrite_service import appwrite
+
+
+class ChildModel:
+    TABLE_ID = "children"
+
+    @classmethod
+    def create(cls, user_id, nama_anak, tanggal_lahir, jenis_kelamin):
+        return appwrite.db.create_row(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            row_id=ID.unique(),
+            data={
+                "user_id": user_id,
+                "nama_anak": nama_anak,
+                "tanggal_lahir": tanggal_lahir,
+                "jenis_kelamin": int(jenis_kelamin),
+            },
+        )
+
+    @classmethod
+    def get_by_user(cls, user_id):
+        return appwrite.db.list_rows(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            queries=[Query.equal("user_id", user_id)],
+        )
+
+    @classmethod
+    def get_by_id(cls, child_id):
+        try:
+            return appwrite.db.get_row(
+                database_id=appwrite.db_id,
+                table_id=cls.TABLE_ID,
+                row_id=child_id,
+            )
+        except Exception:
+            return None
+</file>
+
+<file path="app/models/growth_model.py">
+from appwrite.id import ID
+from appwrite.query import Query
+
+from app.services.appwrite_service import appwrite
+
+
+class GrowthModel:
+    TABLE_ID = "growth_logs"
+
+    @classmethod
+    def add_log(
+        cls, anak_id, tanggal_ukur, usia_bulan, berat_badan, tinggi_badan,
+        status_stunting, prediksi_durasi
+    ):
+        data = {
+            "anak_id": anak_id,
+            "tanggal_ukur": tanggal_ukur,
+            "usia_bulan": int(usia_bulan),
+            "berat_badan": float(berat_badan),
+            "tinggi_badan": float(tinggi_badan),
+            "status_stunting": status_stunting,
+        }
+        if prediksi_durasi is not None:
+            data["prediksi_durasi"] = float(prediksi_durasi)
+        return appwrite.db.create_row(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            row_id=ID.unique(),
+            data=data,
+        )
+
+    @classmethod
+    def get_by_child(cls, anak_id):
+        return appwrite.db.list_rows(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            queries=[
+                Query.equal("anak_id", anak_id),
+                Query.order_desc("tanggal_ukur"),
+            ],
+        )
+</file>
+
+<file path="app/models/recommendation_model.py">
+from appwrite.id import ID
+from appwrite.query import Query
+
+from app.services.appwrite_service import appwrite
+
+
+class RecommendationModel:
+    TABLE_ID = "ai_recommendations"
+
+    @classmethod
+    def get_by_child(cls, anak_id):
+        return appwrite.db.list_rows(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            queries=[
+                Query.equal("anak_id", anak_id),
+                Query.order_desc("tanggal"),
+            ],
+        )
+
+    @classmethod
+    def create(cls, anak_id, tanggal, kategori, nama_rekomendasi):
+        return appwrite.db.create_row(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            row_id=ID.unique(),
+            data={
+                "anak_id": anak_id,
+                "tanggal": tanggal,
+                "kategori": kategori,
+                "nama_rekomendasi": nama_rekomendasi,
+                "is_checked": False,
+            },
+        )
+</file>
+
+<file path="app/models/user_model.py">
+from flask_login import UserMixin
+
+from app.services.appwrite_service import appwrite
+
+
+class AuthenticatedUser(UserMixin):
+    def __init__(self, user_id: str, name: str, role: str):
+        self.id = user_id
+        self.name = name
+        self.role = role
+
+
+class UserModel:
+    TABLE_ID = "users"
+
+    @classmethod
+    def create_profile(
+        cls, user_id: str, nama_orang_tua: str, email: str,
+        nomor_telepon: str, role: str
+    ):
+        return appwrite.db.create_row(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            row_id=user_id,
+            data={
+                "nama_orang_tua": nama_orang_tua,
+                "email": email,
+                "nomor_telepon": nomor_telepon,
+                "role": role,
+            },
+        )
+
+    @classmethod
+    def get_by_id(cls, user_id: str):
+        try:
+            return appwrite.db.get_row(
+                database_id=appwrite.db_id,
+                table_id=cls.TABLE_ID,
+                row_id=user_id,
+            )
+        except Exception:
+            return None
+
+    @classmethod
+    def get_login_user(cls, user_id: str):
+        profile = cls.get_by_id(user_id)
+        profile_data = (
+            profile.data
+            if profile and isinstance(profile.data, dict)
+            else {}
+        )
+        return AuthenticatedUser(
+            user_id,
+            profile_data.get("nama_orang_tua", "Pengguna"),
+            profile_data.get("role", "orang_tua"),
+        )
+</file>
+
+<file path="app/services/__init__.py">
+
+</file>
+
+<file path="app/services/appwrite_service.py">
+import logging
+
+from appwrite.client import Client
+from appwrite.exception import AppwriteException
+from appwrite.services.account import Account
+from appwrite.services.tables_db import TablesDB
+from appwrite.services.users import Users
+
+from app.config import Config
+
+logger = logging.getLogger(__name__)
+
+
+class AppwriteService:
+    def __init__(self) -> None:
+        self.db_id = Config.APPWRITE_DATABASE_ID
+        self._client = None
+        self._db = None
+        self._users = None
+        self._account = None
+
+    def _require_project(self) -> None:
+        if not Config.APPWRITE_PROJECT_ID:
+            raise RuntimeError("APPWRITE_PROJECT_ID belum dikonfigurasi")
+
+    def _require_credentials(self) -> None:
+        self._require_project()
+        if not Config.APPWRITE_API_KEY:
+            raise RuntimeError("APPWRITE_API_KEY belum dikonfigurasi")
+
+    def _get_client(self):
+        self._require_credentials()
+        if self._client is None:
+            self._client = (
+                Client()
+                .set_endpoint(Config.APPWRITE_ENDPOINT)
+                .set_project(Config.APPWRITE_PROJECT_ID)
+                .set_key(Config.APPWRITE_API_KEY)
+            )
+        return self._client
+
+    @property
+    def client(self):
+        return self._get_client()
+
+    @property
+    def db(self):
+        if self._db is None:
+            self._db = TablesDB(self._get_client())
+        return self._db
+
+    @property
+    def users(self):
+        if self._users is None:
+            self._users = Users(self._get_client())
+        return self._users
+
+    @property
+    def account(self):
+        if self._account is None:
+            self._require_project()
+            account_client = (
+                Client()
+                .set_endpoint(Config.APPWRITE_ENDPOINT)
+                .set_project(Config.APPWRITE_PROJECT_ID)
+            )
+            self._account = Account(account_client)
+        return self._account
+
+    def ping(self) -> bool:
+        """Check connectivity with Appwrite once when the service is initialized."""
+        try:
+            self.client.call(
+                "get",
+                "/health",
+                headers={"content-type": ""},
+            )
+        except (AppwriteException, RuntimeError) as exc:
+            logger.error("Appwrite ping failed: %s", exc)
+            return False
+        logger.info(
+            "Appwrite ping succeeded for project %s",
+            Config.APPWRITE_PROJECT_NAME,
+        )
+        return True
+
+
+appwrite = AppwriteService()
+</file>
+
+<file path="app/services/ml_service.py">
+class MLService:
+    @staticmethod
+    def predict_stunting(
+        usia_bulan: int,
+        berat_badan: float,
+        tinggi_badan: float,
+        jenis_kelamin: int,
+    ) -> tuple[str, float]:
+        """Return a status and estimated recovery duration in months using placeholder rules."""
+        del berat_badan, jenis_kelamin
+        tb_min_normal = 50 + (usia_bulan * 0.7)
+
+        if tinggi_badan < tb_min_normal - 4:
+            return "Sangat Pendek (Severely Stunted)", 6.0
+        if tinggi_badan < tb_min_normal:
+            return "Pendek (Stunted)", 3.5
+        return "Normal", 0.0
+</file>
+
+<file path="app/static/css/.gitkeep">
+
+</file>
+
+<file path="app/static/js/.gitkeep">
+
+</file>
+
+<file path="app/templates/auth/login.html">
+{% extends "base.html" %}
+{% block content %}
+<h1>Login</h1>
+<form method="post">
+<input name="email" type="email" required placeholder="Email">
+<input name="password" type="password" required placeholder="Password">
+<button type="submit">Masuk</button>
+</form>
+<a href="{{ url_for('auth.register') }}">Daftar</a>
+{% endblock %}
+</file>
+
+<file path="app/templates/auth/register.html">
+{% extends "base.html" %}
+{% block content %}
+<h1>Registrasi</h1>
+<form method="post">
+<input name="nama" required placeholder="Nama lengkap">
+<input name="email" type="email" required placeholder="Email">
+<input name="password" type="password" required placeholder="Password">
+<input name="phone" required placeholder="Nomor telepon">
+<select name="role"><option value="orang_tua">Orang tua</option></select>
+<button type="submit">Daftar</button>
+</form>
+{% endblock %}
+</file>
+
+<file path="app/templates/children/index.html">
+{% extends "base.html" %}
+{% block content %}
+<h1>Data Anak</h1>
+<p><a href="{{ url_for('children.new_child') }}">+ Daftarkan anak baru</a></p>
+{% for child in children %}
+<article>
+  <h2>{{ child.data.get("nama_anak", "Tanpa nama") }}</h2>
+  <p>Tanggal lahir: {{ child.data.get("tanggal_lahir", "-") }}</p>
+  <h3>Riwayat pengukuran</h3>
+  {% set growth_logs = growth_logs_by_child.get(child.id, []) %}
+  {% if growth_logs %}
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Tanggal ukur</th>
+        <th scope="col">Usia (bulan)</th>
+        <th scope="col">Berat (kg)</th>
+        <th scope="col">Tinggi (cm)</th>
+        <th scope="col">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in growth_logs %}
+      <tr>
+        <td>{{ log.data.get("tanggal_ukur", "-") }}</td>
+        <td>{{ log.data.get("usia_bulan", "-") }}</td>
+        <td>{{ log.data.get("berat_badan", "-") }}</td>
+        <td>{{ log.data.get("tinggi_badan", "-") }}</td>
+        <td>{{ log.data.get("status_stunting", "-") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>Belum ada riwayat pengukuran.</p>
+  {% endif %}
+  <a href="{{ url_for('children.growth_form', child_id=child.id) }}">Buka detail dan tambah pengukuran</a>
+</article>
+{% else %}
+<p>Belum ada data anak. Silakan daftarkan anak terlebih dahulu.</p>
+{% endfor %}
+{% endblock %}
+</file>
+
+<file path="app/templates/dashboard/index.html">
+{% extends "base.html" %}
+{% block content %}
+<h1>Dashboard Stuntfree</h1>
+<p>Selamat datang, {{ user_name }}.</p>
+<nav>
+  <a href="{{ url_for('children.new_child') }}">Daftarkan anak</a>
+  <a href="{{ url_for('children.index') }}">Pilih anak</a>
+  <a href="{{ url_for('auth.logout') }}">Keluar</a>
+</nav>
+{% endblock %}
+</file>
+
+<file path="app/templates/base.html">
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><title>Stuntfree</title></head>
+<body>
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% for category, message in messages %}<p class="{{ category }}">{{ message }}</p>{% endfor %}
+{% endwith %}
+{% block content %}{% endblock %}
+</body>
+</html>
+</file>
+
+<file path="app/__init__.py">
+from flask import Flask
+from flask_login import LoginManager
+
+from app.config import Config
+
+
+def create_app() -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(Config)
+    login_manager = LoginManager()
+    login_manager.login_view = "auth.login"
+    login_manager.init_app(app)
+
+    from app.blueprints.auth.routes import auth_bp
+    from app.blueprints.children.routes import children_bp
+    from app.blueprints.dashboard.routes import dashboard_bp
+    from app.models.user_model import UserModel
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        return UserModel.get_login_user(user_id)
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(children_bp)
+    app.register_blueprint(dashboard_bp)
+
+    @app.get("/health")
+    def health():
+        return {"status": "online", "message": "Stuntfree API is running"}
+
+    return app
+</file>
+
+<file path="app/config.py">
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+class Config:
+    SECRET_KEY = os.getenv("FLASK_SECRET_KEY", "change-me-in-production")
+    APPWRITE_ENDPOINT = os.getenv(
+        "APPWRITE_ENDPOINT", "https://sgp.cloud.appwrite.io/v1"
+    )
+    APPWRITE_PROJECT_ID = os.getenv(
+        "APPWRITE_PROJECT_ID", "6ae9e817000285cf5045"
+    )
+    APPWRITE_PROJECT_NAME = os.getenv("APPWRITE_PROJECT_NAME", "Stuntfree")
+    APPWRITE_API_KEY = os.getenv("APPWRITE_API_KEY")
+    APPWRITE_DATABASE_ID = os.getenv("APPWRITE_DATABASE_ID", "stuntfree_db")
+</file>
+
+<file path="appwrite.config.json">
+{
+    "organizationId": "6ae9e807231b72a9a205",
+    "projectId": "6ae9e817000285cf5045",
+    "projectName": "Stuntfree",
+    "endpoint": "https://sgp.cloud.appwrite.io/v1",
+    "settings": {
+        "services": {
+            "account": true,
+            "avatars": true,
+            "databases": true,
+            "locale": true,
+            "health": true,
+            "storage": true,
+            "teams": true,
+            "users": true,
+            "sites": true,
+            "functions": true,
+            "graphql": true,
+            "messaging": true
+        },
+        "protocols": {
+            "rest": true,
+            "graphql": true,
+            "websocket": true
+        },
+        "auth": {
+            "methods": {
+                "jwt": true,
+                "phone": true,
+                "invites": true,
+                "anonymous": true,
+                "email-otp": true,
+                "magic-url": true,
+                "email-password": true
+            },
+            "security": {
+                "duration": 31536000,
+                "limit": null,
+                "sessionsLimit": 10,
+                "passwordHistory": null,
+                "passwordDictionary": false,
+                "personalDataCheck": false,
+                "sessionAlerts": false,
+                "mockNumbers": []
+            }
+        }
+    }
+}
+</file>
+
+<file path="run.py">
+from app import create_app
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(debug=True)
+</file>
+
+<file path=".gitignore">
+cat << 'EOF' > .gitignore
+# Virtual Environment
+venv/
+env/
+
+# Environment Variables (Kredensial & API Key)
+.env
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Database lokal / temporary (jika ada)
+*.db
+*.sqlite3
+
+# IDE / Editor Settings
+.vscode/
+.idea/
+EOF
+</file>
+
+<file path="requirements.txt">
+blinker==1.9.0
+click==8.5.0
+Flask==3.1.3
+Flask-Login==0.6.3
+itsdangerous==2.2.0
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+Werkzeug==3.1.9
+appwrite==27.1.0
+python-dotenv==1.2.1
+</file>
+
+</files>

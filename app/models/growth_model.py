@@ -31,11 +31,28 @@ class GrowthModel:
 
     @classmethod
     def get_by_child(cls, anak_id):
-        return appwrite.db.list_rows(
+        return appwrite.list_all_rows(
             database_id=appwrite.db_id,
             table_id=cls.TABLE_ID,
             queries=[
                 Query.equal("anak_id", anak_id),
                 Query.order_desc("tanggal_ukur"),
             ],
+        )
+
+    @classmethod
+    def update_log(cls, row_id, data):
+        return appwrite.db.update_row(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            row_id=row_id,
+            data=data,
+        )
+
+    @classmethod
+    def delete_log(cls, row_id):
+        return appwrite.db.delete_row(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            row_id=row_id,
         )

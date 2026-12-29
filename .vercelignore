@@ -1,0 +1,8 @@
+venv/
+.venv/
+tests/
+.agents/
+.claude/
+**/__pycache__/
+.git/
+repomix-output.xml

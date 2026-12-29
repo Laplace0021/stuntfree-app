@@ -9,7 +9,7 @@ class RecommendationModel:
 
     @classmethod
     def get_by_child(cls, anak_id):
-        return appwrite.db.list_rows(
+        return appwrite.list_all_rows(
             database_id=appwrite.db_id,
             table_id=cls.TABLE_ID,
             queries=[
@@ -31,4 +31,25 @@ class RecommendationModel:
                 "nama_rekomendasi": nama_rekomendasi,
                 "is_checked": False,
             },
+        )
+
+    @classmethod
+    def update(cls, row_id, tanggal, kategori, nama_rekomendasi):
+        return appwrite.db.update_row(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            row_id=row_id,
+            data={
+                "tanggal": tanggal,
+                "kategori": kategori,
+                "nama_rekomendasi": nama_rekomendasi,
+            },
+        )
+
+    @classmethod
+    def delete(cls, row_id):
+        return appwrite.db.delete_row(
+            database_id=appwrite.db_id,
+            table_id=cls.TABLE_ID,
+            row_id=row_id,
         )
