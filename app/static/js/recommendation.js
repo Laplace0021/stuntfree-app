@@ -5,7 +5,7 @@ function splitRecommendation(text) {
     .filter(Boolean);
 }
 
-function showRecommendationDetails(card, text, saved) {
+function showRecommendation(card, text, saved) {
   const status = card.querySelector("[data-recommendation-status]");
   const detailsRoot = card.querySelector("[data-recommendation-details]");
   const points = splitRecommendation(text);
@@ -30,11 +30,10 @@ function showRecommendationDetails(card, text, saved) {
     details.append(summary, list);
     detailsRoot.append(details);
   }
-
   if (!saved) {
     const note = document.createElement("p");
     note.className = "recommendation-save-note";
-    note.textContent = "Saran dibuat, tetapi belum tersimpan. Muat ulang halaman untuk mencoba lagi.";
+    note.textContent = "Saran berhasil dibuat, tetapi belum tersimpan ke Appwrite.";
     detailsRoot.append(note);
   }
 }
@@ -45,49 +44,54 @@ async function generateRecommendation(card) {
   const detailsRoot = card.querySelector("[data-recommendation-details]");
   card.dataset.loading = "true";
   card.setAttribute("aria-busy", "true");
-  status.textContent = "Gemma sedang membaca hasil pengukuran dan menyiapkan saran…";
+  status.textContent = "Gemma sedang membaca pengukuran dan menyiapkan rekomendasi…";
   detailsRoot.replaceChildren();
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 55000);
   try {
     let data = null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const response = await fetch(card.dataset.url, {
           method: "POST",
-          headers: {
-            "Accept": "application/json",
-            "X-CSRFToken": card.dataset.csrf
-          },
+          headers: { "Accept": "application/json", "X-CSRFToken": card.dataset.csrf },
           credentials: "same-origin",
-          cache: "no-store"
+          cache: "no-store",
+          signal: controller.signal
         });
         if (response.redirected) throw new Error("Sesi login berakhir. Muat ulang halaman.");
         const result = await response.json();
         if (!response.ok) {
           if (attempt === 0 && result.retryable) {
-            status.textContent = "Gemma sedang sibuk. Menunggu sebentar lalu mencoba sekali lagi…";
-            await new Promise(resolve => setTimeout(resolve, 2500));
+            status.textContent = "Gemma sedang sibuk. Menunggu sebentar lalu mencoba lagi…";
+            await new Promise(resolve => setTimeout(resolve, 2000));
             continue;
           }
-          throw new Error(result.error || "Gemma belum memberi respons.");
+          throw new Error(result.error || "Rekomendasi belum tersedia.");
         }
         data = result;
         break;
       } catch (error) {
         if (attempt === 0 && error.name === "TypeError") {
-          status.textContent = "Koneksi AI terputus sebentar. Mencoba sekali lagi…";
-          await new Promise(resolve => setTimeout(resolve, 2000));
+          status.textContent = "Koneksi terganggu. Mencoba sekali lagi…";
+          await new Promise(resolve => setTimeout(resolve, 1500));
           continue;
         }
         throw error;
       }
     }
-    if (!data) throw new Error("Gemma belum memberi respons.");
-    showRecommendationDetails(card, data.teks, data.saved !== false);
+    if (!data) throw new Error("Gemma belum memberi rekomendasi. Pengukuran tetap tersimpan.");
+    showRecommendation(card, data.teks, data.saved !== false);
     card.classList.remove("recommendation-pending");
   } catch (error) {
-    status.textContent = `${error.message} Data pengukuran tetap tersimpan.`;
+    status.textContent = error.name === "AbortError"
+      ? "Waktu tunggu rekomendasi habis. Pengukuran tetap tersimpan; muat ulang nanti untuk mencoba lagi."
+      : error instanceof TypeError || error instanceof SyntaxError
+        ? "Koneksi rekomendasi terganggu. Pengukuran tetap tersimpan; muat ulang nanti untuk mencoba lagi."
+        : `${error.message} Pengukuran tetap tersimpan.`;
   } finally {
+    clearTimeout(timer);
     card.dataset.loading = "false";
     card.setAttribute("aria-busy", "false");
   }
