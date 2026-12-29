@@ -18,17 +18,18 @@ CATEGORY = "Pendek (stunted)"
 def svc():
     service = GemmaService()
     service.model_name = "gemma-test"
+    service.fallback_model = "gemini-test"
     return service
 
 
 def mock_generate(service, monkeypatch, reply):
     calls = []
 
-    def fake(system, payload, json_mode=False):
+    def fake(model, system, payload, json_mode=False):
         calls.append({"system": system, "payload": payload, "json_mode": json_mode})
         return reply if isinstance(reply, str) else json.dumps(reply)
 
-    monkeypatch.setattr(service, "_generate", fake)
+    monkeypatch.setattr(service, "_request_text", fake)
     return calls
 
 
@@ -132,11 +133,11 @@ class TestRecommendation:
     def test_provider_failure_degrades(self, svc, monkeypatch):
         def boom(*args, **kwargs):
             raise GemmaUnavailable("503 UNAVAILABLE")
-        monkeypatch.setattr(svc, "_generate", boom)
+        monkeypatch.setattr(svc, "_request_text", boom)
         out = svc.generate_rekomendasi(CATEGORY, 18, 75.0, 1)
         assert out["degraded"] is True
 
-    def test_transient_provider_503_is_retried(self, svc, monkeypatch):
+    def test_transient_provider_503_recovers_on_second_call(self, svc, monkeypatch):
         class TransientError(Exception):
             code = 503
 
@@ -152,12 +153,11 @@ class TestRecommendation:
 
         models = Models()
         monkeypatch.setattr(svc, "_client", lambda: type("Client", (), {"models": models})())
-        monkeypatch.setattr("services.gemma_service.time.sleep", lambda _delay: None)
 
         assert svc._generate("system", {"x": 1}) == "recovered"
         assert models.calls == 2
 
-    def test_503_falls_back_to_another_available_gemma_model(self, svc, monkeypatch):
+    def test_503_falls_back_without_repeating_primary(self, svc, monkeypatch):
         class BusyError(Exception):
             code = 503
 
@@ -173,10 +173,9 @@ class TestRecommendation:
 
         models = Models()
         monkeypatch.setattr(svc, "_client", lambda: type("Client", (), {"models": models})())
-        monkeypatch.setattr("services.gemma_service.time.sleep", lambda _delay: None)
 
         assert svc._generate("system", {"x": 1}) == "fallback model response"
-        assert models.calls == ["gemma-test", "gemma-test", "gemma-4-31b-it"]
+        assert models.calls == ["gemma-test", "gemini-test"]
 
 
 class TestVision:

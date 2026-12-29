@@ -45,7 +45,7 @@ class GrowthLogRouteTests(unittest.TestCase):
             },
         )
 
-    def test_edit_reclassifies_log_and_updates_matching_recommendation(self):
+    def test_edit_reclassifies_and_defers_replacement_recommendation(self):
         log = self._log()
         old_recommendation = SimpleNamespace(
             id="recommendation-1",
@@ -56,10 +56,10 @@ class GrowthLogRouteTests(unittest.TestCase):
             patch("app.blueprints.children.routes.ChildModel.get_by_id", return_value=self._child()),
             patch("app.blueprints.children.routes.GrowthModel.get_by_child", return_value=SimpleNamespace(rows=[log])),
             patch("app.blueprints.children.routes.classify_all", return_value={"indikator": {"pb_tb_u": {"category": "Normal"}}}) as classify,
-            patch("app.blueprints.children.routes.generate_adaptive_recommendation", return_value="Saran baru"),
+            patch("app.blueprints.children.routes.generate_adaptive_recommendation_result") as generate,
             patch("app.blueprints.children.routes.GrowthModel.update_log") as update_log,
             patch("app.blueprints.children.routes.RecommendationModel.get_by_child", return_value=SimpleNamespace(rows=[old_recommendation])),
-            patch("app.blueprints.children.routes.RecommendationModel.update") as update_recommendation,
+            patch("app.blueprints.children.routes.RecommendationModel.delete") as delete_recommendation,
         ):
             response = self.client.post(
                 "/children/child-1/growth/log-1/edit",
@@ -84,15 +84,17 @@ class GrowthLogRouteTests(unittest.TestCase):
                 "status_stunting": "Normal",
             },
         )
-        update_recommendation.assert_called_once()
+        delete_recommendation.assert_called_once_with(old_recommendation.id)
+        generate.assert_not_called()
+        self.assertIn("pending_recommendation=log-1", response.location)
 
     def test_create_saves_weight_rounded_to_two_decimal_places(self):
         with (
             patch("app.blueprints.children.routes.ChildModel.get_by_id", return_value=self._child()),
             patch("app.blueprints.children.routes.age_in_months", return_value=24),
             patch("app.blueprints.children.routes.classify_all", return_value={"indikator": {"pb_tb_u": {"category": "Normal"}}}),
-            patch("app.blueprints.children.routes.generate_adaptive_recommendation", return_value="Saran"),
-            patch("app.blueprints.children.routes.GrowthModel.add_log") as add_log,
+            patch("app.blueprints.children.routes.generate_adaptive_recommendation_result") as generate,
+            patch("app.blueprints.children.routes.GrowthModel.add_log", return_value=self._log()) as add_log,
             patch("app.blueprints.children.routes.RecommendationModel.create"),
         ):
             response = self.client.post(
@@ -107,6 +109,8 @@ class GrowthLogRouteTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(add_log.call_args.kwargs["berat_badan"], 12.35)
+        generate.assert_not_called()
+        self.assertIn("pending_recommendation=log-1", response.location)
 
     def test_delete_removes_log_and_its_timestamp_matched_recommendation(self):
         log = self._log()

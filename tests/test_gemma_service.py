@@ -1,5 +1,6 @@
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import app.services.gemma_service as gemma_module
 
@@ -13,7 +14,10 @@ class GemmaAdaptivePromptTests(unittest.TestCase):
                 calls.append((args, kwargs))
                 return {"degraded": False, "teks": "Pantau pertumbuhan."}
 
-        with patch.object(gemma_module, "gemma_service", FakeGemmaService(), create=True):
+        classifier = SimpleNamespace(predict=Mock(return_value={"test": True}))
+        with patch.object(gemma_module, "gemma_service", FakeGemmaService()), patch.dict(
+            "sys.modules", {"ml_handoff.services.classifier_service": classifier}
+        ):
             recommendation = gemma_module.generate_adaptive_recommendation(
                 "Pendek", 30, 10.2, 84.0, 1
             )
@@ -30,6 +34,7 @@ class GemmaAdaptivePromptTests(unittest.TestCase):
                         "tinggi_cm": 84.0,
                         "jenis_kelamin": 1,
                         "berat_kg": 10.2,
+                        "ml_cross_check": {"test": True},
                     },
                 )
             ],
