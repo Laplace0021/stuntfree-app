@@ -232,6 +232,18 @@ button.primary, .button.primary {
 
 .dashboard-child-filter button { min-width: 120px; }
 .dashboard-selection { margin: -8px 0 12px; color: var(--muted); }
+.growth-reference { margin: 18px 0; padding: 16px; border-radius: 14px; background: var(--subtle); }
+.growth-reference h3, .growth-reference p { margin: 0 0 8px; }
+.growth-reference strong { color: var(--ink); display: block; margin-bottom: 10px; }
+.score-panel { padding: 12px; margin: 10px 0; border-radius: 12px; background: white; }
+.score-track { position: relative; height: 8px; border-radius: 6px; background: linear-gradient(to right, #ffe1bc 16.6667%, #cddfc6 16.6667%); margin: 20px 8px 10px; }
+.score-track::after, .score-track::before { content: ""; position: absolute; left: 50%; top: -6px; height: 20px; border-left: 2px solid var(--ink); }
+.score-track::after { left: 16.6667%; border-color: #bc5400; }
+.score-track i { z-index: 1; position: absolute; top: 50%; transform: translate(-50%, -50%); background: var(--green); width: 16px; height: 16px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px var(--ink); }
+.score-axis { position: relative; height: 1.5rem; font-size: .8rem; margin-inline: 8px; }
+.score-axis span { position: absolute; left: 50%; transform: translateX(-50%); }
+.score-axis span:first-child { left: 16.6667%; color: #914000; font-weight: bold; }
+.score-axis span:last-child { left: auto; right: 0; transform: none; }
 .growth-chart-wrap { width: 100%; container-type: inline-size; }
 .chart-plot { margin-inline: 46px 34px; }
 .growth-chart { display: block; overflow: visible; }
