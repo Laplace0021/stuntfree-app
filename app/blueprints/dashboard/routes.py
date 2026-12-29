@@ -8,7 +8,11 @@ from app.models.child_model import ChildModel
 from app.models.growth_model import GrowthModel
 from app.models.recommendation_model import RecommendationModel
 from app.services.appwrite_service import AppwriteConfigurationError
-from app.services.gemma_service import gemma_service
+from app.services.gemma_service import (
+    gemma_service,
+    is_degraded_recommendation,
+    recommendation_log_ids,
+)
 from ml_handoff.services.ai_validation import AiValidationError
 from app.services.dashboard_service import build_growth_chart, format_measurement_date
 
@@ -108,6 +112,14 @@ def index():
     selected_child_id = selected_child.id if selected_child else ""
     selected_logs = growth_logs_by_child.get(selected_child_id, [])
     selected_recommendations = recommendations_by_child.get(selected_child_id, [])
+    selected_recommendation_log_ids = recommendation_log_ids(
+        selected_recommendations, selected_logs
+    )
+    latest_log = selected_logs[0] if selected_logs else None
+    latest_has_recommendation = bool(
+        latest_log
+        and latest_log.id in selected_recommendation_log_ids.values()
+    )
 
     latest_logs = [logs[0] for logs in growth_logs_by_child.values() if logs]
     latest_measurement = max(
@@ -143,6 +155,10 @@ def index():
         selected_child_id=selected_child_id,
         selected_logs=selected_logs,
         selected_recommendations=selected_recommendations,
+        recommendation_log_ids=selected_recommendation_log_ids,
+        latest_log=latest_log,
+        latest_recommendation_missing=bool(latest_log and not latest_has_recommendation),
+        is_degraded_recommendation=is_degraded_recommendation,
         growth_chart=build_growth_chart(selected_logs),
         child_count=len(children),
         latest_measurement=format_measurement_date(latest_data.get("tanggal_ukur")),

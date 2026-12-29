@@ -53,13 +53,32 @@
         <section class="wire-panel">
           <h2>Rekomendasi Gizi Harian</h2>
           {% for item in selected_recommendations %}
-            <article class="recommendation">
-              <strong>{{ item.data.get("kategori", "Rekomendasi") }}</strong>
-              <p>{{ item.data.get("nama_rekomendasi", "–") }}</p>
-            </article>
+            {% set recommendation_text = item.data.get("nama_rekomendasi", "–") %}
+            {% if is_degraded_recommendation(recommendation_text) %}
+              {% set target_log_id = recommendation_log_ids.get(item.id) %}
+              {% if target_log_id %}
+                {% set recommendation_generation_url = url_for('children.generate_recommendation', child_id=selected_child.id, log_id=target_log_id) %}
+                {% set recommendation_category = item.data.get("kategori", "Rekomendasi") %}
+                {% set recommendation_auto_generate = target_log_id == latest_log.id %}
+                {% include "components/async_recommendation.html" %}
+              {% else %}
+                <article class="recommendation"><strong>{{ item.data.get("kategori", "Rekomendasi") }}</strong><p>Rekomendasi AI belum tersedia untuk pengukuran ini.</p></article>
+              {% endif %}
+            {% else %}
+              <article class="recommendation">
+                <strong>{{ item.data.get("kategori", "Rekomendasi") }}</strong>
+                <p>{{ recommendation_text }}</p>
+              </article>
+            {% endif %}
           {% else %}
             <p class="empty-state">Belum ada rekomendasi untuk pengukuran ini.</p>
           {% endfor %}
+          {% if latest_recommendation_missing and latest_log %}
+            {% set recommendation_generation_url = url_for('children.generate_recommendation', child_id=selected_child.id, log_id=latest_log.id) %}
+            {% set recommendation_category = latest_log.data.get("status_stunting", "Rekomendasi") %}
+            {% set recommendation_auto_generate = true %}
+            {% include "components/async_recommendation.html" %}
+          {% endif %}
         </section>
         <section class="wire-panel">
           <h2>Estimasi Pemulihan</h2>
@@ -88,3 +107,4 @@
 {% include "components/add_child_dialog.html" %}
 {% include "components/chat.html" %}
 {% endblock %}
+{% block scripts %}<script defer src="{{ url_for('static', filename='js/recommendation.js') }}"></script>{% endblock %}

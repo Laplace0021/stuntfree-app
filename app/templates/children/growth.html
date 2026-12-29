@@ -70,14 +70,33 @@
 
   <div class="span-5 wire-panel">
     <h2>Rekomendasi adaptif Gemma</h2>
+    {% if pending_log %}
+      {% set recommendation_generation_url = url_for('children.generate_recommendation', child_id=child.id, log_id=pending_log.id) %}
+      {% set recommendation_category = pending_log.data.get("status_stunting", "Rekomendasi") %}
+      {% set recommendation_auto_generate = true %}
+      {% include "components/async_recommendation.html" %}
+    {% endif %}
     {% if recommendations %}
       {% for recommendation in recommendations %}
-      <article class="recommendation">
-        <strong>{{ recommendation.data.get("kategori", "-") }}</strong>
-        <p>{{ recommendation.data.get("nama_rekomendasi", "-") }}</p>
-      </article>
+        {% set recommendation_text = recommendation.data.get("nama_rekomendasi", "-") %}
+        {% if is_degraded_recommendation(recommendation_text) %}
+          {% set target_log_id = recommendation_log_ids.get(recommendation.id) %}
+          {% if target_log_id %}
+            {% set recommendation_generation_url = url_for('children.generate_recommendation', child_id=child.id, log_id=target_log_id) %}
+            {% set recommendation_category = recommendation.data.get("kategori", "Rekomendasi") %}
+            {% set recommendation_auto_generate = false %}
+            {% include "components/async_recommendation.html" %}
+          {% else %}
+            <article class="recommendation"><strong>{{ recommendation.data.get("kategori", "-") }}</strong><p>Pengukuran sumber tidak ditemukan; tambahkan pengukuran baru untuk membuat saran.</p></article>
+          {% endif %}
+        {% else %}
+          <article class="recommendation">
+            <strong>{{ recommendation.data.get("kategori", "-") }}</strong>
+            <p>{{ recommendation_text }}</p>
+          </article>
+        {% endif %}
       {% endfor %}
-    {% else %}
+    {% elif not pending_log %}
       <div class="empty-state">Gemma akan menghasilkan saran gizi otomatis setelah pengukuran disimpan.</div>
     {% endif %}
   </div>
@@ -155,3 +174,4 @@
   </div>
 </section>
 {% endblock %}
+{% block scripts %}<script defer src="{{ url_for('static', filename='js/recommendation.js') }}"></script>{% endblock %}

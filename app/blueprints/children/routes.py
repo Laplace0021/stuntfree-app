@@ -1,13 +1,17 @@
 import logging
 from datetime import date, datetime
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.models.child_model import ChildModel
 from app.models.growth_model import GrowthModel
 from app.models.recommendation_model import RecommendationModel
-from app.services.gemma_service import generate_adaptive_recommendation
+from app.services.gemma_service import (
+    generate_adaptive_recommendation_result,
+    is_degraded_recommendation,
+    recommendation_log_ids,
+)
 from app.services.age_service import age_in_months
 from app.services.growth_validation import parse_weight_kg, validate_measurement_values
 from app.services.dashboard_service import (
@@ -84,12 +88,21 @@ def growth_form(child_id):
         return redirect(url_for("children.index"))
     logs = GrowthModel.get_by_child(child_id)
     recommendations = RecommendationModel.get_by_child(child_id)
+    pending_log_id = request.args.get("pending_recommendation")
+    pending_log = next(
+        (log for log in logs.rows if log.id == pending_log_id), None
+    )
     return render_template(
         "children/growth.html",
         child=child,
         growth_logs=logs.rows,
         growth_chart=build_growth_chart(logs.rows),
         recommendations=recommendations.rows,
+        pending_log=pending_log,
+        recommendation_log_ids=recommendation_log_ids(
+            recommendations.rows, logs.rows
+        ),
+        is_degraded_recommendation=is_degraded_recommendation,
         usia_bulan=usia_bulan,
         can_measure=0 <= usia_bulan <= 59,
         format_measurement_date=format_measurement_date,
@@ -119,7 +132,7 @@ def add_growth_log(child_id):
         if not height_result:
             raise ValueError("Klasifikasi PB/U atau TB/U tidak tersedia untuk pengukuran ini.")
         status = height_result["category"]
-        GrowthModel.add_log(
+        log = GrowthModel.add_log(
             anak_id=child_id,
             tanggal_ukur=waktu_ukur.isoformat(),
             usia_bulan=usia,
@@ -128,25 +141,14 @@ def add_growth_log(child_id):
             status_stunting=status,
             prediksi_durasi=None,
         )
-        recommendation = generate_adaptive_recommendation(
-            status=status,
-            age_months=usia,
-            weight_kg=berat,
-            height_cm=tinggi,
-            gender=jenis_kelamin,
+        flash(
+            f"Pengukuran tersimpan. Gemma sedang menyiapkan rekomendasi untuk status {status}.",
+            "info",
         )
-        try:
-            RecommendationModel.create(
-                anak_id=child_id,
-                tanggal=waktu_ukur.isoformat(),
-                kategori=status,
-                nama_rekomendasi=recommendation,
-            )
-        except Exception as exc:
-            logging.getLogger(__name__).warning(
-                "Rekomendasi Gemma tidak dapat disimpan: %s", exc
-            )
-        flash(f"Pencatatan berhasil. Status Gizi: {status}", "info")
+        return redirect(url_for(
+            "children.growth_form", child_id=child_id,
+            pending_recommendation=log.id,
+        ))
     except (KeyError, TypeError, ValueError) as exc:
         flash(f"Data pengukuran tidak valid: {exc}", "danger")
     return redirect(url_for("children.growth_form", child_id=child_id))
@@ -181,13 +183,6 @@ def edit_growth_log(child_id, log_id):
         if not height_result:
             raise ValueError("Klasifikasi PB/U atau TB/U tidak tersedia untuk pengukuran ini.")
         status = height_result["category"]
-        recommendation = generate_adaptive_recommendation(
-            status=status,
-            age_months=usia,
-            weight_kg=berat,
-            height_cm=tinggi,
-            gender=jenis_kelamin,
-        )
         GrowthModel.update_log(
             log.id,
             {
@@ -201,28 +196,99 @@ def edit_growth_log(child_id, log_id):
 
         updated_at = datetime.now().isoformat()
         old_date = log.data.get("tanggal_ukur")
+        existing_recommendations = RecommendationModel.get_by_child(child_id).rows
+        matching_log_ids = recommendation_log_ids(existing_recommendations, [log])
         matching_recommendation = next(
             (
-                item for item in RecommendationModel.get_by_child(child_id).rows
+                item for item in existing_recommendations
                 if item.data.get("tanggal") == old_date
+                or matching_log_ids.get(item.id) == log.id
             ),
             None,
         )
         if matching_recommendation:
+            RecommendationModel.delete(matching_recommendation.id)
+        flash("Pengukuran diperbarui. Gemma sedang menyiapkan rekomendasi baru.", "success")
+        return redirect(url_for(
+            "children.growth_form", child_id=child_id,
+            pending_recommendation=log.id,
+        ))
+    except (KeyError, TypeError, ValueError) as exc:
+        flash(f"Data pengukuran tidak valid: {exc}", "danger")
+    return redirect(url_for("children.growth_form", child_id=child_id))
+
+
+@children_bp.post("/<child_id>/growth/<log_id>/recommendation")
+@login_required
+def generate_recommendation(child_id, log_id):
+    """Generate and persist a recommendation only after Gemma succeeds."""
+    child = ChildModel.get_by_id(child_id)
+    if not child or child.data.get("user_id") != current_user.id:
+        return jsonify(error="Data anak tidak ditemukan."), 404
+    log = _get_child_log(child_id, log_id)
+    if not log:
+        return jsonify(error="Data pengukuran tidak ditemukan."), 404
+    if not current_app.config.get("GEMINI_API_KEY"):
+        return jsonify(error="Layanan AI belum dikonfigurasi di server."), 503
+
+    log_data = log.data
+    recommendations = RecommendationModel.get_by_child(child_id).rows
+    matching_log_ids = recommendation_log_ids(recommendations, [log])
+    existing = next(
+        (item for item in recommendations if matching_log_ids.get(item.id) == log.id),
+        None,
+    )
+    if existing and not is_degraded_recommendation(
+        existing.data.get("nama_rekomendasi")
+    ):
+        return jsonify(
+            teks=existing.data.get("nama_rekomendasi", ""), saved=True
+        )
+
+    try:
+        result = generate_adaptive_recommendation_result(
+            status=log_data.get("status_stunting", ""),
+            age_months=int(log_data["usia_bulan"]),
+            weight_kg=float(log_data["berat_badan"]),
+            height_cm=float(log_data["tinggi_badan"]),
+            gender=int(child.data["jenis_kelamin"]),
+        )
+    except (KeyError, TypeError, ValueError):
+        return jsonify(error="Data pengukuran tidak lengkap untuk membuat rekomendasi."), 400
+    except Exception:
+        current_app.logger.exception("Gemma recommendation request failed")
+        return jsonify(error="Gemma belum merespons. Data pengukuran tetap tersimpan; coba lagi."), 503
+
+    if result.get("degraded"):
+        return jsonify(
+            error="Gemma belum berhasil memberi rekomendasi. Data pengukuran tetap tersimpan; coba lagi sebentar.",
+            retryable=True,
+        ), 503
+
+    text = result["teks"]
+    try:
+        if existing:
             RecommendationModel.update(
-                matching_recommendation.id, updated_at, status, recommendation
+                existing.id,
+                log_data.get("tanggal_ukur"),
+                log_data.get("status_stunting"),
+                text,
             )
         else:
             RecommendationModel.create(
                 anak_id=child_id,
-                tanggal=updated_at,
-                kategori=status,
-                nama_rekomendasi=recommendation,
+                tanggal=log_data.get("tanggal_ukur"),
+                kategori=log_data.get("status_stunting"),
+                nama_rekomendasi=text,
             )
-        flash("Pengukuran dan rekomendasi berhasil diperbarui.", "success")
-    except (KeyError, TypeError, ValueError) as exc:
-        flash(f"Data pengukuran tidak valid: {exc}", "danger")
-    return redirect(url_for("children.growth_form", child_id=child_id))
+    except Exception:
+        current_app.logger.exception("Gemma recommendation generated but not saved")
+        return jsonify(
+            teks=text,
+            saved=False,
+            message="Saran berhasil dibuat, tetapi belum tersimpan. Coba muat ulang halaman.",
+        )
+    return jsonify(teks=text, saved=True)
 
 
 @children_bp.post("/<child_id>/growth/<log_id>/delete")
