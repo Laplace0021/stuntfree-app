@@ -87,12 +87,6 @@ def landing():
     return render_template("home.html")
 
 
-@dashboard_bp.get("/assistant")
-@login_required
-def assistant_page():
-    return render_template("dashboard/assistant.html", assistant_page=True)
-
-
 @dashboard_bp.get("/dashboard")
 @login_required
 def index():
