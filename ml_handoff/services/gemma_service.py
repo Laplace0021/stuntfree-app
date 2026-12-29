@@ -43,8 +43,8 @@ try:
 except ImportError:
     pass
 
-DEFAULT_MODEL = "gemma-4-26b-a4b-it"
-DEFAULT_FALLBACK_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_FALLBACK_MODEL = "gemma-4-26b-a4b-it"
 DEFAULT_TIMEOUT_MS = 10_000
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 

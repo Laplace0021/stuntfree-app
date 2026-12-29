@@ -59,8 +59,8 @@ Isi nilai rahasia pada `.env` lokal atau environment variables Vercel. Jangan co
 | `APPWRITE_API_KEY` | Server API key Appwrite |
 | `APPWRITE_DATABASE_ID` | Database ID Appwrite |
 | `GEMINI_API_KEY` | API key Google Gemini Developer |
-| `GEMMA_MODEL` | Model AI, default `gemma-4-26b-a4b-it` |
-| `GEMMA_FALLBACK_MODEL` | Cadangan teks, default `gemini-3.1-flash-lite`. Isi kosong untuk menonaktifkan. |
+| `GEMMA_MODEL` | Model AI utama, default `gemini-3.1-flash-lite` |
+| `GEMMA_FALLBACK_MODEL` | Model cadangan teks, default `gemma-4-26b-a4b-it`. Isi kosong untuk menonaktifkan. |
 | `GEMMA_TIMEOUT_MS` | Timeout per panggilan teks dalam milidetik, 1000–15000, default 10000. |
 | `CHAT_FALLBACK_MODEL`, `SUMMARY_FALLBACK_MODEL` | Opsional. Mengganti cadangan umum khusus untuk chat atau ringkasan. Rekomendasi memakai `SUMMARY_FALLBACK_MODEL` jika disetel. |
 | `RECOMMENDATION_FALLBACK_MODEL` | Opsional. Mengganti model cadangan khusus rekomendasi. |

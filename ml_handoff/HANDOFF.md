@@ -82,7 +82,7 @@ Semua mengembalikan dict dengan `degraded` (`True` = fallback aman).
 Gemma tidak boleh mengubah klasifikasi resmi; pelanggaran ditolak
 `services/ai_validation.py` dan diganti fallback.
 
-Env: `GEMINI_API_KEY`, opsional `GEMINI_MODEL` (default `gemma-4-26b-a4b-it`).
+Env: `GEMINI_API_KEY`, opsional `GEMINI_MODEL` (default `gemini-3.1-flash-lite`).
 
 ## Menjalankan test
 
