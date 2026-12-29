@@ -1,6 +1,5 @@
 """Local, temporary frontend sandbox. Run separately from the regular Flask app."""
 import json
-import os
 import hmac
 from math import isfinite
 from collections import defaultdict
@@ -71,8 +70,6 @@ class SampleRows:
 
 
 if __name__ == "__main__":
-    os.environ.setdefault("CHAT_FALLBACK_MODEL", "gemini-3.1-flash-lite")
-    os.environ.setdefault("SUMMARY_FALLBACK_MODEL", "gemini-3.1-flash-lite")
     app = create_app()
     # Keep preview cookies valid across restarts and separate from the main app.
     preview_key = hmac.digest(app.secret_key.encode(), b"stuntfree-local-preview", "sha256")

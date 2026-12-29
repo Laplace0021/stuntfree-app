@@ -60,11 +60,22 @@ Isi nilai rahasia pada `.env` lokal atau environment variables Vercel. Jangan co
 | `APPWRITE_DATABASE_ID` | Database ID Appwrite |
 | `GEMINI_API_KEY` | API key Google Gemini Developer |
 | `GEMMA_MODEL` | Model AI, default `gemma-4-26b-a4b-it` |
+| `GEMMA_FALLBACK_MODEL` | Cadangan teks, default `gemini-3.1-flash-lite`. Isi kosong untuk menonaktifkan. |
+| `GEMMA_TIMEOUT_MS` | Timeout per panggilan teks dalam milidetik, 1000–15000, default 10000. |
+| `CHAT_FALLBACK_MODEL`, `SUMMARY_FALLBACK_MODEL` | Opsional. Mengganti cadangan umum khusus untuk chat atau ringkasan. |
+
+Setiap permintaan teks mencoba maksimal dua model berbeda, masing-masing satu kali.
+Rekomendasi yang ditolak validator hanya bisa diperbaiki oleh model cadangan jika belum dipakai.
+Jika masih memakai `GEMMA_LAST_RESORT_MODEL`, nilainya menjadi cadangan saat `GEMMA_FALLBACK_MODEL` belum disetel.
+Periksa variabel lama di server dan mulai ulang aplikasi setelah mengubah konfigurasi.
+Pengukuran tetap tersimpan saat layanan AI gagal. Tombol **Coba lagi** memulai permintaan baru.
 
 ## Menjalankan Tes
 
 ```bash
 python -m unittest discover -s tests -v
+# Dengan pytest, sertakan juga pengujian model dan validasi.
+python -m pytest -q tests ml_handoff/tests -o pythonpath=ml_handoff
 ```
 
 ## Deploy Vercel

@@ -48,46 +48,43 @@ async function generateRecommendation(card) {
   status.textContent = "Gemma sedang membaca hasil pengukuran dan menyiapkan saran…";
   detailsRoot.replaceChildren();
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  let canRetry = true;
   try {
-    let data = null;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const response = await fetch(card.dataset.url, {
-          method: "POST",
-          headers: {
-            "Accept": "application/json",
-            "X-CSRFToken": card.dataset.csrf
-          },
-          credentials: "same-origin",
-          cache: "no-store"
-        });
-        if (response.redirected) throw new Error("Sesi login berakhir. Muat ulang halaman.");
-        const result = await response.json();
-        if (!response.ok) {
-          if (attempt === 0 && result.retryable) {
-            status.textContent = "Gemma sedang sibuk. Menunggu sebentar lalu mencoba sekali lagi…";
-            await new Promise(resolve => setTimeout(resolve, 2500));
-            continue;
-          }
-          throw new Error(result.error || "Gemma belum memberi respons.");
-        }
-        data = result;
-        break;
-      } catch (error) {
-        if (attempt === 0 && error.name === "TypeError") {
-          status.textContent = "Koneksi AI terputus sebentar. Mencoba sekali lagi…";
-          await new Promise(resolve => setTimeout(resolve, 2000));
-          continue;
-        }
-        throw error;
-      }
+    const response = await fetch(card.dataset.url, {
+      method: "POST",
+      headers: { "Accept": "application/json", "X-CSRFToken": card.dataset.csrf },
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: controller.signal
+    });
+    if (response.redirected) {
+      canRetry = false;
+      throw new Error("Sesi login berakhir. Muat ulang halaman.");
     }
-    if (!data) throw new Error("Gemma belum memberi respons.");
+    const data = await response.json();
+    if (!response.ok) {
+      canRetry = Boolean(data.retryable) || response.status >= 500;
+      throw new Error(data.error || "Rekomendasi belum tersedia.");
+    }
     showRecommendationDetails(card, data.teks, data.saved !== false);
     card.classList.remove("recommendation-pending");
   } catch (error) {
-    status.textContent = `${error.message} Data pengukuran tetap tersimpan.`;
+    status.textContent = error.name === "AbortError"
+      ? "Waktu tunggu rekomendasi habis. Pengukuran tetap tersimpan."
+      : error instanceof TypeError || error instanceof SyntaxError
+        ? "Koneksi terganggu. Pengukuran tetap tersimpan."
+        : error.message;
+    if (canRetry) {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Coba lagi";
+      retry.addEventListener("click", () => generateRecommendation(card));
+      detailsRoot.append(retry);
+    }
   } finally {
+    clearTimeout(timer);
     card.dataset.loading = "false";
     card.setAttribute("aria-busy", "false");
   }

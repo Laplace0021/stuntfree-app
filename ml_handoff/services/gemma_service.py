@@ -20,29 +20,32 @@ import json
 import logging
 import os
 import time
-from typing import Any
+from typing import Any, Callable, TypeVar
 
 from google import genai
 from google.genai import types
-try:
-    from httpx import TransportError
-except ImportError:
-    try:
-        from httpx2 import TransportError
-    except ImportError:
-        class TransportError(Exception):
-            pass
 
 from . import ai_validation as av
 
 logger = logging.getLogger(__name__)
+T = TypeVar("T")
+
+# The SDK can use either transport even when both packages are installed.
+TRANSPORT_ERRORS = (TimeoutError,)
+try:
+    import httpx
+    TRANSPORT_ERRORS += (httpx.TransportError,)
+except ImportError:
+    pass
+try:
+    import httpx2
+    TRANSPORT_ERRORS += (httpx2.TransportError,)
+except ImportError:
+    pass
 
 DEFAULT_MODEL = "gemma-4-26b-a4b-it"
-DEFAULT_FALLBACK_MODEL = "gemma-4-31b-it"
-# Last resort for non-interactive calls (recommendation/menu/reminder):
-# large Gemma models frequently return 503 UNAVAILABLE on the free tier,
-# while Flash-Lite serves the same JSON contract far more reliably.
-DEFAULT_LAST_RESORT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_FALLBACK_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_TIMEOUT_MS = 10_000
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
@@ -155,14 +158,23 @@ _VALIDATION_CORRECTIVE = (
 class GemmaService:
     def __init__(self) -> None:
         self.model_name = (
-            os.environ.get("GEMMA_MODEL")
-            or os.environ.get("GEMINI_MODEL")
+            os.getenv("GEMMA_MODEL", "").strip()
+            or os.getenv("GEMINI_MODEL", "").strip()
             or DEFAULT_MODEL
         )
-        self.fallback_model = (
-            os.environ.get("GEMMA_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL).strip()
-            or None
-        )
+        # A legacy last-resort setting can supply the second slot, never a third.
+        self.fallback_model = os.getenv(
+            "GEMMA_FALLBACK_MODEL",
+            os.getenv("GEMMA_LAST_RESORT_MODEL", "").strip() or DEFAULT_FALLBACK_MODEL,
+        ).strip()
+        try:
+            timeout = int(os.getenv("GEMMA_TIMEOUT_MS", str(DEFAULT_TIMEOUT_MS)))
+            if not 1000 <= timeout <= 15000:
+                raise ValueError
+            self.timeout_ms = timeout
+        except ValueError:
+            logger.warning("Invalid GEMMA_TIMEOUT_MS, using %s ms", DEFAULT_TIMEOUT_MS)
+            self.timeout_ms = DEFAULT_TIMEOUT_MS
         self._api_client = None
         self._api_key = None
 
@@ -191,71 +203,65 @@ class GemmaService:
         return text
 
     def _generate_with_model(self, system: str, payload: dict[str, Any], json_mode: bool) -> tuple[str, str]:
-        """Single model invocation point. Tests replace this method."""
-        contents = json.dumps({"data_pengguna": payload}, ensure_ascii=False)
+        return self._generate_checked(system, payload, json_mode, lambda text: text)
+
+    def _generate_checked(self, system: str, payload: dict[str, Any], json_mode: bool,
+                          validate: Callable[[str], T]) -> tuple[T, str]:
+        """One attempt per distinct model, including any validation correction."""
+        fallback = self.fallback_model
+        if system == CHAT_SYSTEM:
+            fallback = os.getenv("CHAT_FALLBACK_MODEL", fallback).strip()
+        elif system == SUMMARY_SYSTEM:
+            fallback = os.getenv("SUMMARY_FALLBACK_MODEL", fallback).strip()
+
+        models = [self.model_name]
+        if fallback and fallback != self.model_name:
+            models.append(fallback)
+        for index, model in enumerate(models):
+            started = time.monotonic()
+            try:
+                text = self._request_text(model, system, payload, json_mode)
+                result = validate(text)
+            except av.AiValidationError:
+                if index + 1 == len(models):
+                    raise
+                logger.warning("AI validation failed for %s, using fallback", model)
+                if system == REKOMENDASI_SYSTEM:
+                    system += _VALIDATION_CORRECTIVE
+            except GemmaUnavailable:
+                raise
+            except Exception as exc:
+                code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+                retryable = (code in RETRYABLE_STATUS_CODES or code in {400, 404}
+                             or isinstance(exc, TRANSPORT_ERRORS))
+                if not retryable or index + 1 == len(models):
+                    raise GemmaUnavailable(f"{type(exc).__name__} (status {code})") from exc
+                logger.warning("AI model %s unavailable (%s), using fallback", model, code)
+            else:
+                return result, model
+            finally:
+                logger.info("AI model=%s attempt=%d elapsed_ms=%d", model, index + 1,
+                            (time.monotonic() - started) * 1000)
+
+    def _request_text(self, model: str, system: str, payload: dict[str, Any],
+                      json_mode: bool) -> str:
         config = types.GenerateContentConfig(
             system_instruction=system,
             temperature=0.2,
             response_mime_type="application/json" if json_mode else "text/plain",
+            http_options=types.HttpOptions(
+                timeout=self.timeout_ms, retry_options=types.HttpRetryOptions(attempts=1)
+            ),
         )
-        models = [self.model_name]
-        fallback = self.fallback_model
-        interactive = system.startswith(CHAT_SYSTEM) or system.startswith(SUMMARY_SYSTEM)
-        if interactive:
-            # Keep both calls inside the chat UI's 45-second deadline.
-            config.http_options = types.HttpOptions(
-                timeout=16_000, retry_options=types.HttpRetryOptions(attempts=1)
-            )
-            if system.startswith(CHAT_SYSTEM):
-                fallback = os.environ.get("CHAT_FALLBACK_MODEL", fallback)
-            else:
-                fallback = os.environ.get("SUMMARY_FALLBACK_MODEL", fallback)
-        if fallback and fallback != self.model_name:
-            models.append(fallback)
-        if not interactive:
-            # Chat/summary keep their 2-model, 45s budget; background calls
-            # (rekomendasi) may escalate to a stable Flash-Lite model.
-            last_resort = (
-                os.environ.get("GEMMA_LAST_RESORT_MODEL") or DEFAULT_LAST_RESORT_MODEL
-            ).strip()
-            if last_resort and last_resort not in models:
-                models.append(last_resort)
-
-        response = None
-        for model_index, model_name in enumerate(models):
-            attempts = (
-                2 if (model_index == 0 or model_index == len(models) - 1) and not interactive else 1
-            )
-            for attempt in range(attempts):
-                try:
-                    response = self._client().models.generate_content(
-                        model=model_name, contents=contents, config=config
-                    )
-                    break
-                except GemmaUnavailable:
-                    raise
-                except Exception as exc:  # noqa: BLE001 - provider/network failure
-                    status_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-                    retryable = status_code in RETRYABLE_STATUS_CODES or isinstance(exc, TransportError)
-                    if attempt + 1 < attempts and retryable:
-                        logger.warning(
-                            "gemma model %s returned transient status %s; retrying once",
-                            model_name,
-                            status_code,
-                        )
-                        time.sleep(0.5)
-                        continue
-                    # 404 = model unavailable for this key/region: escalate too.
-                    if model_index < len(models) - 1 and (retryable or status_code in {400, 404}):
-                        logger.warning("gemma model %s unavailable (status %s); trying fallback model %s", model_name, status_code, models[model_index + 1])
-                        break
-                    raise GemmaUnavailable(f"{type(exc).__name__} (status {status_code})") from exc
-            if response is not None:
-                break
+        response = self._client().models.generate_content(
+            model=model,
+            contents=json.dumps({"data_pengguna": payload}, ensure_ascii=False),
+            config=config,
+        )
         text = getattr(response, "text", None)
         if not text or not text.strip():
-            raise GemmaUnavailable("Respons Gemma kosong.")
-        return text, model_name
+            raise av.AiValidationError("Respons AI kosong.")
+        return text
 
     def _generate_image(self, system: str, payload: dict[str, Any],
                         image_bytes: bytes, mime_type: str) -> str:
@@ -315,37 +321,19 @@ class GemmaService:
             "estimasi_bulan": estimated_months,
             "hasil_model_pembanding": ml_cross_check or {},
         }
-        data = None
-        last_validation_error = None
-        for attempt in range(2):
-            system = (
-                REKOMENDASI_SYSTEM
-                if attempt == 0
-                else REKOMENDASI_SYSTEM + _VALIDATION_CORRECTIVE
+        try:
+            data, model = self._generate_checked(
+                REKOMENDASI_SYSTEM, payload, True,
+                lambda raw: av.validate_recommendation(raw, context),
             )
-            try:
-                raw = self._generate(system, payload, json_mode=True)
-                data = av.validate_recommendation(raw, context)
-                break
-            except av.AiValidationError as exc:
-                last_validation_error = exc
-                logger.warning(
-                    "gemma rekomendasi rejected by validator (attempt %s): %s",
-                    attempt + 1,
-                    av.redact(exc, 120),
-                )
-            except GemmaUnavailable as exc:
-                return self._fail("rekomendasi", exc)
-        if data is None:
-            return self._fail(
-                "rekomendasi",
-                last_validation_error or GemmaUnavailable("Validasi rekomendasi gagal."),
-            )
+        except (av.AiValidationError, GemmaUnavailable) as exc:
+            return self._fail("rekomendasi", exc)
 
         teks = "\n".join(f"{i}. {s}" for i, s in enumerate(data["saran"], 1))
         return {
             **data,
             "teks": teks,
+            "model": model,
             "official_category": official_category,
             "degraded": False,
         }
