@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <title>{% block title %}Stuntfree{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/wireframe.css') }}">
   {% if config.LOCAL_PREVIEW %}<link rel="stylesheet" href="{{ url_for('static', filename='css/preview.css') }}">{% endif %}
@@ -27,9 +27,11 @@
       </nav>
       <div class="header-actions">
         {% if current_user.is_authenticated %}
-          {% if config.LOCAL_PREVIEW and request.endpoint == 'dashboard.index' %}
-            <button type="button" class="round-icon" data-chat-open aria-label="Buka pesan"><img src="/static/img/7f581664fcd7feb3.svg" alt=""></button>
-            <img class="portrait" src="/static/img/4ffa3740ca3d90b3.png" alt="">
+          {% if request.endpoint == 'dashboard.index' %}
+            <button type="button" class="chat-launcher" data-chat-open aria-haspopup="dialog" aria-controls="chat-panel" aria-label="Buka asisten AI" hidden>
+              <img src="/static/img/ed7e6103caa69051.png" alt="" width="28" height="28">Asisten AI
+            </button>
+            {% if config.LOCAL_PREVIEW %}<img class="portrait" src="/static/img/4ffa3740ca3d90b3.png" alt="">{% endif %}
           {% endif %}
           <span class="profile-name">{{ current_user.name }}{% if config.LOCAL_PREVIEW %}<small>Orang Tua · Demo</small>{% endif %}</span>
           <form method="post" action="{{ url_for('auth.logout') }}">

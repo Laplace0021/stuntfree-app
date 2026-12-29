@@ -47,6 +47,17 @@ class DashboardServiceTests(unittest.TestCase):
         self.assertEqual(len(chart["height"]["points"]), 2)
         self.assertEqual(len(chart["weight"]["points"]), 2)
 
+    def test_chart_centers_one_measurement_and_keeps_gaps_aligned(self):
+        logs = [{"tanggal_ukur": "2026-01-01", "tinggi_badan": 72}]
+        self.assertEqual(build_growth_chart(logs)["height"]["points"][0]["x"], 50)
+        logs.extend([
+            {"tanggal_ukur": "2026-02-01", "berat_badan": 9},
+            {"tanggal_ukur": "2026-03-01", "tinggi_badan": 74},
+        ])
+        chart = build_growth_chart(logs)
+        self.assertEqual([p["x"] for p in chart["height"]["points"]], [0, 100])
+        self.assertEqual(chart["weight"]["points"][0]["x"], 50)
+
     def test_empty_history_has_no_lines(self):
         chart = build_growth_chart([])
 
